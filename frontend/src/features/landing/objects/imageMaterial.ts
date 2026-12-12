@@ -24,6 +24,7 @@ export function createImageMaterial(aspect = 0.8, seed = Math.random()): THREE.S
       uSeed: { value: seed },
       uHover: { value: 0 },
       uAspect: { value: aspect },
+      uImg: { value: aspect },
       uFogNear: { value: 18 },
       uFogFar: { value: 70 },
       uFog: { value: bg },
@@ -35,4 +36,6 @@ export function setMap(mat: THREE.ShaderMaterial, tex: THREE.Texture | null) {
   if (!tex || mat.uniforms.uMap.value === tex) return;
   mat.uniforms.uMap.value = tex;
   mat.uniforms.uHasMap.value = 1;
+  const im = tex.image as { width?: number; height?: number } | undefined;
+  if (im?.width && im?.height) mat.uniforms.uImg.value = im.width / im.height;
 }

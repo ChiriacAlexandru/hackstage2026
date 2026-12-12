@@ -12,10 +12,10 @@ import { P } from '../config/scenes';
 /** Visual-generation fragments: campaign frames drift in, then converge on the centre where the ad resolves. */
 const FRAGS = [
   { url: ASSETS.product.commercial, x: -1.2, y: 1.9, s: 0.62, r: 0.12, d: 0 },
-  { url: campaignImg('music', 320), x: 1.3, y: 1.5, s: 0.5, r: -0.14, d: 0.15 },
-  { url: campaignImg('tech', 320), x: -1.6, y: -0.9, s: 0.48, r: 0.1, d: 0.3 },
-  { url: campaignImg('fashion', 320), x: 1.5, y: -1.4, s: 0.58, r: -0.08, d: 0.45 },
-  { url: campaignImg('lifestyle', 320), x: 0.1, y: 2.9, s: 0.4, r: 0.05, d: 0.6 },
+  { url: campaignImg('soda'), x: 1.3, y: 1.5, s: 0.5, r: -0.14, d: 0.15 },
+  { url: campaignImg('sneaker'), x: -1.6, y: -0.9, s: 0.48, r: 0.1, d: 0.3 },
+  { url: campaignImg('couture'), x: 1.5, y: -1.4, s: 0.58, r: -0.08, d: 0.45 },
+  { url: campaignImg('serum'), x: 0.1, y: 2.9, s: 0.4, r: 0.05, d: 0.6 },
   { url: ASSETS.nova.headphones, x: 0.2, y: -2.9, s: 0.44, r: -0.06, d: 0.75 },
 ];
 

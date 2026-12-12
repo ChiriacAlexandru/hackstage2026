@@ -12,10 +12,10 @@ function lathe(points: [number, number][], seg = 64) {
 function buildHeadphones() {
   const g = new THREE.Group();
   const mats = {
-    shell: new THREE.MeshPhysicalMaterial({ color: '#F379AA', roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.3 }),
-    deep: new THREE.MeshPhysicalMaterial({ color: '#711343', roughness: 0.45, metalness: 0.1, clearcoat: 0.6, envMapIntensity: 1 }),
-    leather: new THREE.MeshStandardMaterial({ color: '#34132F', roughness: 0.78, metalness: 0.0 }),
-    metal: new THREE.MeshStandardMaterial({ color: '#F4C2B4', roughness: 0.22, metalness: 1, envMapIntensity: 1.5 }),
+    shell: new THREE.MeshPhysicalMaterial({ color: '#E8A3B8', roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.3 }),
+    deep: new THREE.MeshPhysicalMaterial({ color: '#B97A93', roughness: 0.5, metalness: 0.1, clearcoat: 0.6, envMapIntensity: 1 }),
+    leather: new THREE.MeshStandardMaterial({ color: '#D9A0B3', roughness: 0.75, metalness: 0.0 }),
+    metal: new THREE.MeshStandardMaterial({ color: '#E6A98F', roughness: 0.2, metalness: 1, envMapIntensity: 1.5 }),
     mesh: new THREE.MeshStandardMaterial({ color: '#1a0a1c', roughness: 0.9 }),
   };
   const geos: THREE.BufferGeometry[] = [];

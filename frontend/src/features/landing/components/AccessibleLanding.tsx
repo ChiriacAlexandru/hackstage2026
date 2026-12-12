@@ -9,7 +9,7 @@ export function AccessibleLanding() {
     <div className="lp-static">
       <section className="lp-s lp-s--hero" aria-labelledby="s-hero">
         <div className="lp-s__wall" aria-hidden>
-          {wall.map((c, i) => <img key={c.id} src={creatorImg(c.id, 320)} alt="" loading={i < 4 ? 'eager' : 'lazy'} style={{ ['--r' as string]: `${(i % 5 - 2) * 2.2}deg` }} />)}
+          {wall.map((c, i) => <img key={c.id} src={creatorImg(c.id)} alt="" loading={i < 4 ? 'eager' : 'lazy'} style={{ ['--r' as string]: `${(i % 5 - 2) * 2.2}deg` }} />)}
         </div>
         <p className="lp-tag">01 / UNIVERS</p>
         <h1 id="s-hero" className="lp-h"><span className="lp-line"><span>Influență umană.</span></span><span className="lp-line"><span>Amplificată de AI.</span></span></h1>
@@ -22,7 +22,7 @@ export function AccessibleLanding() {
         <h2 id="s-disc" className="lp-h"><span className="lp-line"><span>Voci diverse.</span></span><span className="lp-line"><span>Găsește-o pe cea potrivită.</span></span></h2>
         <ul className="lp-s__row" aria-label="Creatori demonstrativi">
           {DEMO_CREATORS.slice(0, 6).map((c) => (
-            <li key={c.id}><img src={creatorImg(c.id, 320)} alt={`Portret ilustrat al creatorului fictiv ${c.name}`} loading="lazy" /><strong>{c.name}</strong><span>{c.category} · {c.audience} · {c.engagement}</span></li>
+            <li key={c.id}><img src={creatorImg(c.id)} alt={`Portretul creatorului fictiv ${c.name}`} loading="lazy" /><strong>{c.name}</strong><span>{c.category} · {c.audience} · {c.engagement}</span></li>
           ))}
         </ul>
       </section>
@@ -59,7 +59,7 @@ export function AccessibleLanding() {
 
       <section className="lp-s lp-s--end" aria-labelledby="s-end">
         <div className="lp-s__wall lp-s__wall--light" aria-hidden>
-          {CAMPAIGNS.map((c) => <img key={c} src={campaignImg(c, 320)} alt="" loading="lazy" />)}
+          {CAMPAIGNS.map((c) => <img key={c} src={campaignImg(c)} alt="" loading="lazy" />)}
         </div>
         <p className="lp-tag">07 / START</p>
         <h2 id="s-end" className="lp-h"><span className="lp-line"><span>Un produs.</span></span><span className="lp-line"><span>Posibilități infinite.</span></span></h2>

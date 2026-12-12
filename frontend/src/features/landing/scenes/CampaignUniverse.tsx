@@ -17,7 +17,7 @@ function layout() {
     [0, [-72, -48, -24, 24, 48, 72]],
     [5.2, [-60, -36, -12, 12, 36, 60]],
   ];
-  const urls = [...CAMPAIGNS.map((c) => campaignImg(c, 320)), ASSETS.nova.headphones, ASSETS.product.commercial];
+  const urls = [...CAMPAIGNS.map((c) => campaignImg(c)), ASSETS.nova.headphones, ASSETS.product.commercial];
   let k = 0;
   rows.forEach(([y, phis]) => phis.forEach((phi) => items.push({ phi, y, url: urls[k++ % urls.length] })));
   items.push({ phi: 0, y: 5.2, url: ASSETS.nova.headphones });
