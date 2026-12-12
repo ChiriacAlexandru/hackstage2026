@@ -142,7 +142,7 @@ export function AiFeatureCards() {
                   <span className="truncate">„SPF ten sensibil 25-34”</span>
                 </div>
                 <div className="flex items-center justify-between rounded-sm border border-primary/40 bg-canvas-soft px-2.5 py-1.5">
-                  <span className="text-caption font-semibold text-ondark">@ana.demo</span>
+                  <span className="text-caption font-semibold text-ondark"></span>
                   <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-onlight">
                     94% match
                   </span>

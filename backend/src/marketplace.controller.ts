@@ -92,6 +92,11 @@ export class MarketplaceController {
    [user.id,platform]);
  }
 
+ @Get('listings/mine')
+ async mine(@Req() {user}: Session) {
+  return (await this.db.query('SELECT * FROM marketplace_listings WHERE "ownerId"=$1 ORDER BY "createdAt" DESC',[user.id])).rows;
+ }
+
  @Get('marketplace')
  async market(@Query() page: MarketQuery) {
   return (await this.db.query(`SELECT * FROM marketplace_listings

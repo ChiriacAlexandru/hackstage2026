@@ -54,7 +54,6 @@ export default function FaqPage() {
           <Card>
             <h2 className="flex items-center gap-2 text-h3"><Mail className="h-5 w-5" aria-hidden />Nu ai găsit răspunsul?</h2>
             <p className="mt-2 text-[15px] text-onlight-muted">Echipa de suport răspunde în zilele lucrătoare.</p>
-            <p className="mt-4 rounded-control bg-surface-soft px-4 py-3 text-[15px] font-semibold">suport@marketplace.demo</p>
             <ButtonLink to="/contact" variant="dark" fullWidth className="mt-4">Deschide formularul de contact</ButtonLink>
           </Card>
         </aside>

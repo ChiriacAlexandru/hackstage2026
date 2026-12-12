@@ -163,3 +163,5 @@ vite.config.ts.timestamp-*
 .npm-cache/
 
 .local-postgres/
+
+/work/

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { fmtDateTime } from '@/config/app';
-import type { AppNotification } from '@/core/demoStore';
+import type { AppNotification } from '@/core/notifications';
 import { brandApi } from '@/features/brand/api/client';
 import { creatorApi } from '@/features/creator/api/client';
 import { useResource } from '@/shared/hooks/useResource';

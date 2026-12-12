@@ -3,7 +3,7 @@ import { Clock, HelpCircle, Mail, Send, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { PageHeader } from '../shared/components/layout';
-import { Button, ButtonLink, Card, DemoNotice, Input, Select, SuccessState, Textarea } from '../shared/components/ui';
+import { Button, ButtonLink, Card, Input, Select, SuccessState, Textarea } from '../shared/components/ui';
 import { isEmail } from '../features/auth';
 import { submitContactInquiry } from '../api';
 
@@ -61,7 +61,7 @@ export default function ContactPage() {
           {sent ? (
             <SuccessState
               title="Mesaj trimis"
-              description={`Mulțumim, ${name}! Am înregistrat solicitarea privind „${subject}” și vom răspunde pe ${email}. (Mod demo: mesajul e salvat local în prototip.)`}
+              description={`Mulțumim, ${name}! Am înregistrat solicitarea privind „${subject}” și vom răspunde pe ${email}.`}
               action={
                 <>
                   <Button
@@ -88,7 +88,7 @@ export default function ContactPage() {
                 <Input label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
                 <Input
                   label="Companie sau @handle (opțional)"
-                  placeholder="ex. Lumina Skincare / @ana.demo"
+                  placeholder="ex. Lumina Skincare / "
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
                 />
@@ -112,7 +112,6 @@ export default function ContactPage() {
                   <Button type="submit" variant="dark" size="lg" loading={loading} leftIcon={<Send className="h-5 w-5" aria-hidden />}>
                     Trimite mesajul
                   </Button>
-                  <DemoNotice>Mod demo: formularul validează și salvează solicitarea local fără a trimite email real.</DemoNotice>
                 </div>
               </form>
             </Card>
@@ -131,7 +130,6 @@ export default function ContactPage() {
             <dl className="mt-4 space-y-2 rounded-control bg-surface-soft p-4 text-[15px]">
               <div>
                 <dt className="text-caption text-onlight-muted">Suport</dt>
-                <dd className="font-semibold">suport@marketplace.demo</dd>
               </div>
               <div className="flex items-center gap-1.5 text-caption text-onlight-muted">
                 <Clock className="h-4 w-4 shrink-0" aria-hidden />
@@ -152,9 +150,9 @@ export default function ContactPage() {
               <ButtonLink to="/pricing" variant="outlineLight" fullWidth>
                 Prețuri și comisioane
               </ButtonLink>
-              <ButtonLink to="/demo" variant="dark" fullWidth>
+              <ButtonLink to="/explore" variant="dark" fullWidth>
                 <Sparkles className="h-4 w-4" aria-hidden />
-                Deschide Hub Demo
+                Explorează
               </ButtonLink>
             </div>
           </Card>

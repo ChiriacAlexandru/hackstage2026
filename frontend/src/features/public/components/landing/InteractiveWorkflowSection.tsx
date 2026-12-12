@@ -46,7 +46,7 @@ const STEPS: Array<{ id: StepId; n: string; icon: typeof BrainCircuit; title: st
 const BRIEF_PRESETS = [
   {
     label: 'Skincare ten sensibil',
-    creator: '@ana.demo',
+    creator: '',
     metrics: [
       { label: 'Potrivire conținut', value: 96 },
       { label: 'Audiență reală (24–38 ani)', value: 92 },
@@ -331,7 +331,7 @@ export function InteractiveWorkflowSection() {
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-dark pt-3 text-caption text-ondark-muted">
                       <span className="inline-flex items-center gap-1.5">
                         <ShieldCheck className="h-4 w-4 text-primary" aria-hidden />
-                        Licență activă @ana.demo (Imagine + Voce)
+                        Licență activă  (Imagine + Voce)
                       </span>
                       <span>Etichetă AI inclusă</span>
                     </div>
@@ -344,8 +344,8 @@ export function InteractiveWorkflowSection() {
                     >
                       {adApproved ? 'Resetează simularea' : 'Simulează aprobarea creatorului'}
                     </Button>
-                    <ButtonLink to="/demo" variant="ghostLight">
-                      Testează fluxul real în Hub Demo →
+                    <ButtonLink to="/explore" variant="ghostLight">
+                      Explorează profilurile →
                     </ButtonLink>
                   </div>
                 </div>

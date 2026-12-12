@@ -11,7 +11,6 @@ const PricingPage = lazy(() => import('./pages/PricingPage'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
-const DemoHubPage = lazy(() => import('./pages/DemoHubPage'));
 const LegalPage = lazy(() => import('./pages/LegalPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
@@ -44,9 +43,8 @@ export const publicRoutes: RouteObject[] = [
       { path: '/how-it-works', element: withSuspense(<HowItWorksPage />) },
       { path: '/faq', element: withSuspense(<FaqPage />) },
       { path: '/contact', element: withSuspense(<ContactPage />) },
-      { path: '/demo', element: withSuspense(<DemoHubPage />) },
       { path: '/legal', element: withSuspense(<LegalPage />) },
-      { path: '/c/:slug', element: <Navigate to="/@ana.demo" replace /> },
+      { path: '/c/:slug', element: <Navigate to="/explore" replace /> },
       // /@username — validarea prefixului „@” se face în CreatorProfilePage
       { path: '/:handle', element: withSuspense(<CreatorProfilePage />) },
       { path: '*', element: withSuspense(<NotFoundPage />) },
