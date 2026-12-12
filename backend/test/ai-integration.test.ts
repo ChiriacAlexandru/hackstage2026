@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import 'dotenv/config';
 import { test } from 'node:test';
+import { NotImplementedException } from '@nestjs/common';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -17,6 +18,9 @@ const {
   GenerationError,
 } = require('../dist/ai-studio/providers/openai.provider');
 const { ScriptGenerationService } = require('../dist/ai-studio/services/script-generation.service');
+const { VideoProductionService } = require('../dist/ai-studio/services/video-production.service');
+const { AdVideoProvider } = require('../dist/ai-studio/providers/ad-video.provider');
+const { MistralSpeechProvider } = require('../dist/ai-studio/providers/mistral-speech.provider');
 const { digest } = require('../dist/security');
 test(
   'AI Studio: real PostgreSQL, permissions, versions, jobs and consent',
@@ -43,6 +47,7 @@ test(
       'src/005-messages.sql',
       'src/006-credits.sql',
       'src/007-billing.sql',
+      'src/migrations/022_ai_video.sql',
 
     ])
       await db.query(await readFile(file, 'utf8'));
@@ -65,11 +70,49 @@ test(
         };
       },
     };
+    let videoEnabled = false;
+    const stages: string[] = [];
+    const imageBytes = Buffer.from('mock creator portrait');
+    const mp4 = Buffer.from('mock video bytes');
+    const falRequestId = randomUUID();
     const mod = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Database)
       .useValue(db)
       .overrideProvider(CREATIVE_PROVIDER)
       .useValue(provider)
+      .overrideProvider(MistralSpeechProvider)
+      .useValue({
+        requireVoice: () => undefined,
+        synthesize: async (id: string, input: string) => {
+          assert.equal(id, creator.id);
+          assert.ok(input.trim());
+          stages.push('speech');
+          return { audioBase64: 'mock-audio' };
+        },
+      })
+      .overrideProvider(AdVideoProvider)
+      .useValue({
+        hasFalKey: () => false,
+        requireConfiguration: () => {
+          if (!videoEnabled) throw new NotImplementedException();
+        },
+        editImage: async (portrait: Buffer) => {
+          assert.deepEqual(portrait, imageBytes);
+          stages.push('image');
+          return 'mock-image';
+        },
+        submit: async (image: string, audio: string) => {
+          assert.equal(image, 'mock-image');
+          assert.equal(audio, 'mock-audio');
+          stages.push('submit');
+          return falRequestId;
+        },
+        result: async (id: string) => {
+          assert.equal(id, falRequestId);
+          stages.push('result');
+          return mp4;
+        },
+      })
       .compile();
     const app = mod.createNestApplication();
     app.setGlobalPrefix('api');
@@ -81,6 +124,8 @@ test(
     const base = await app.getUrl();
     const worker = app.get(ScriptGenerationService);
     worker.onModuleDestroy();
+    const videoWorker = app.get(VideoProductionService);
+    videoWorker.onModuleDestroy();
     const rateStorage = app.get(require('@nestjs/throttler').getStorageToken());
     t.beforeEach(() => {
       rateStorage.storage.clear();
@@ -420,7 +465,7 @@ test(
         },
       );
       await t.test(
-        'accepted AI collaboration, explicit consent, exact script approval and 501',
+        'accepted AI collaboration, exact script approval and private video production',
         async () => {
           assert.equal(
             (
@@ -502,6 +547,28 @@ test(
             ).status,
             501,
           );
+          await db.query('UPDATE users SET avatar_webp=$2 WHERE id=$1', [creator.id, imageBytes]);
+          videoEnabled = true;
+          const videoPath = `/ai-studio/scripts/${script.id}/generate-video`;
+          const videoInput = { collaborationId: collab1!, scriptVersion: 5 };
+          const submitted = await request(brand, videoPath, videoInput);
+          assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+          assert.equal(submitted.body.status, 'PENDING');
+          assert.equal((await request(brand, videoPath, videoInput)).body.id, submitted.body.id);
+          await videoWorker.tick();
+          await db.query('UPDATE ai_video_jobs SET next_check_at=now() WHERE id=$1', [submitted.body.id]);
+          await videoWorker.tick();
+          const dashboard = await request(brand, '/ai-studio/videos');
+          assert.equal(dashboard.body[0].status, 'READY', JSON.stringify(dashboard.body));
+          assert.deepEqual(stages, ['speech', 'image', 'submit', 'result']);
+          assert.deepEqual((await request(other, '/ai-studio/videos')).body, []);
+          const fileUrl = base + '/api/ai-studio/videos/' + submitted.body.id + '/file';
+          assert.equal((await fetch(fileUrl, { headers: { Cookie: other.cookie } })).status, 404);
+          const file = await fetch(fileUrl, { headers: { Cookie: brand.cookie, Range: 'bytes=0-3' } });
+          assert.equal(file.status, 206);
+          assert.equal(file.headers.get('content-range'), `bytes 0-3/${mp4.length}`);
+          assert.deepEqual(Buffer.from(await file.arrayBuffer()), mp4.subarray(0, 4));
+          videoEnabled = false;
           await request(
             brand,
             `/ai-studio/scripts/${script.id}`,

@@ -89,7 +89,7 @@ Pe acest calculator există o instanță PostgreSQL izolată în `.local-postgre
 
 Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale și fișierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` și Docker sau propriul PostgreSQL.
 
-## AI Studio — etapa 1
+## AI Studio
 
 SDK oficial OpenAI, Responses API, `store:false`, Structured Outputs și Zod, conform [documentației oficiale](https://developers.openai.com/api/docs/guides/structured-outputs). Model implicit: [gpt-4.1-mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini); modelul efectiv este configurabil, iar cel raportat de furnizor este păstrat în baza de date.
 
@@ -100,6 +100,10 @@ OPENAI_API_KEY=
 OPENAI_SCRIPT_MODEL=gpt-4.1-mini
 OPENAI_SCRIPT_TIMEOUT_MS=60000
 OPENAI_SCRIPT_MAX_OUTPUT_TOKENS=6000
+OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst
+MISTRAL_API_KEY=
+MISTRAL_CREATOR_VOICES='{"<UUID_CONT_CREATOR>":"<VOICE_ID_MISTRAL>"}'
+FAL_KEY=
 ```
 
 Modificările de environment necesită repornirea backendului. O cheie lipsă sau o eroare OpenAI nu împiedică salvarea campaniei; scenariul ajunge în `FAILED`, cu un cod de eroare sigur pentru client. Nu se returnează conținut inventat drept rezultat AI.
@@ -113,7 +117,8 @@ Modificările de environment necesită repornirea backendului. O cheie lipsă sa
 5. Editează în taburile Scenariu, Audio, Imagine, Video și Scene. Pentru mai multe scene, textele/prompturile complete sunt derivate din scene și se editează individual. Salvarea crește versiunea; originalul rămâne păstrat. Verifică persistența după refresh.
 6. **Regenerează cu AI** acceptă instrucțiuni și poate folosi versiunea salvată ca referință. Dacă acordul pentru identitatea creatorului nu mai este valid, referința personalizată este omisă. Istoricul păstrează toate versiunile; restaurarea creează o versiune nouă.
 7. Pentru eligibilitate video, selectează în campanie un creator real cu email verificat. Creatorul acceptă invitația în `/creator/requests`, semnează acordurile separate în `/creator/licenses` și aprobă versiunea scenariului din `/creator/approvals`.
-8. Selectează colaborarea în editor. Un scenariu specific creatorului generat înaintea acordului trebuie regenerat după acord: contextul autorizat s-a schimbat. Creatorul aprobă versiunea curentă. Butonul video devine activ numai după toate verificările; apelul răspunde deliberat **HTTP 501 / VIDEO_PROVIDER_NOT_CONFIGURED**. Nu există încă producție media sau debitări pentru un videoclip fictiv.
+8. Selectează colaborarea în editor. Dacă scenariul a fost generat înainte de acord, regenerează-l în contextul autorizat și cere aprobarea versiunii curente. Creatorul trebuie să aibă o fotografie de profil și un ID de voce Mistral asociat pe server.
+9. Apasă **Generează video**. Mistral sintetizează textul aprobat, OpenAI editează fotografia pentru cadrul publicitar, iar Kling AI Avatar v2 pe fal.ai randează o singură secvență sincronizată cu vocea. MP4-ul este salvat în PostgreSQL și poate fi redat din **AI Studio → Reclame video** pentru versiunea curentă autorizată.
 
 Acceptarea altei campanii, colaborările clasice, acordurile revocate/expirate, restricțiile creatorului și schimbările de context nu autorizează producția. Aprobarea este legată de versiunea și hash-ul exact al scenariului; salvările ulterioare cer o aprobare nouă. Aprobarea scenariului nu reprezintă aprobarea publicării unui videoclip final.
 
@@ -122,8 +127,9 @@ Acceptarea altei campanii, colaborările clasice, acordurile revocate/expirate, 
 - `002_ai_studio.sql`: extinde profilurile existente și adaugă `products`, `campaigns`, `collaborations`, `ai_licenses`, `ai_advertisement_scripts`, `ai_script_versions`, `ai_generation_jobs`, `ai_script_approvals`.
 - `003_ai_integrity.sql`: amprente pentru idempotency, decizii de aprobare/respingere și trigger comun de invalidare.
 - `004_brand_context.sql`: persistă setările existente ale brandului, fără duplicarea identității din `users`.
+- `022_ai_video.sql`: stochează coada de producție video, referința către jobul fal.ai și fișierul MP4.
 
-Aplicare: `npm run db:migrate`. Runnerul aplică incremental versiunile 2–4 într-o tranzacție, cu advisory lock, păstrând migrarea inițială de auth.
+Aplicare: `npm run db:migrate`. Runnerul aplică incremental migrațiile într-o tranzacție cu advisory lock.
 
 Un produs poate avea mai multe campanii; o campanie, mai multe colaborări. Există un scenariu general și variante per colaborare. Snapshotul trimis modelului, hash-ul contextului, răspunsul original și conținutul editabil sunt separate. Scenele sunt sursa de adevăr pentru dialog și prompturile agregate. Backendul validează durata, ordinea, continuitatea, limba configurată, canalele, limitele de lungime și bugetul discursului.
 
@@ -146,14 +152,18 @@ Prefix `/api`, sesiune brand obligatorie. `Idempotency-Key` (1–128 caractere: 
 | GET | `/ai-studio/scripts/:id/versions` | conținut, autor, sursă și dată per versiune |
 | POST | `/ai-studio/scripts/:id/versions/:version/restore` | expectedVersion |
 | GET | `/ai-studio/scripts/:id/video-eligibility?collaborationId=UUID` | motiv explicit când producția nu este permisă |
-| POST | `/ai-studio/scripts/:id/generate-video` | collaborationId, scriptVersion; 403/409 sau 501 când eligibil |
+| POST | `/ai-studio/scripts/:id/generate-audio` | collaborationId, scriptVersion; returnează audioBase64 |
+| POST | `/ai-studio/scripts/:id/generate-video` | collaborationId, scriptVersion; returnează jobul de producție |
+| GET | `/ai-studio/scripts/:id/video` | collaborationId, scriptVersion; statusul jobului |
+| GET | `/ai-studio/videos` | reclamele video ale brandului pentru versiunile curente |
+| GET | `/ai-studio/videos/:id/file` | MP4 cu acces condiționat de eligibilitate |
 
 API-uri fundamentale, cu autentificarea existentă:
 
 - Brand: `GET/PUT /brand/settings`; `GET/POST /brand/products`; `PUT/DELETE /brand/products/:id`; `GET/POST /brand/campaigns`; `GET/PATCH /brand/campaigns/:id`; `GET /brand/influencers` (creatori reali cu email verificat).
 - Creator: `GET /creator/requests`; `POST /creator/requests/:id/respond`; `GET /creator/licenses`; `POST /creator/licenses/:id/consent`; `POST /creator/licenses/:id/revoke`; `GET/PUT /creator/restrictions`; `GET /creator/approvals`; `POST /creator/approvals/<scriptUUID>:<collaborationUUID>` cu `decision`, `version`, `reason?`.
 
-Resursele altui brand răspund cu 404; rolurile nepermise cu 403; conflictele de versiune cu 409. Finanțele, mesageria și producția media rămân în afara acestei etape.
+Resursele altui brand răspund cu 404, rolurile nepermise cu 403, iar conflictele de versiune cu 409.
 
 ### Fișiere relevante
 

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   ParseIntPipe,
@@ -10,9 +11,12 @@ import {
   Post,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 import { AuthGuard, Roles } from '../auth.guard';
 import { AuthUser } from '../auth.service';
 import { AiStudioService } from './ai-studio.service';
@@ -26,6 +30,7 @@ import {
 import { PromptManagementService } from './services/prompt-management.service';
 import { ScriptGenerationService, idempotencyKey } from './services/script-generation.service';
 import { VideoEligibilityService } from './services/video-eligibility.service';
+import { VideoProductionService } from './services/video-production.service';
 type UserRequest = { user: AuthUser };
 @Controller('ai-studio')
 @UseGuards(AuthGuard)
@@ -36,6 +41,7 @@ export class AiStudioController {
     private readonly generation: ScriptGenerationService,
     private readonly prompts: PromptManagementService,
     private readonly video: VideoEligibilityService,
+    private readonly production: VideoProductionService,
   ) {}
   @Post('scripts/generate')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -98,11 +104,64 @@ export class AiStudioController {
   ) {
     return this.video.check(r.user.id, id, collaborationId);
   }
-  @Post('scripts/:id/generate-video') videoGeneration(
+  @Post('scripts/:id/generate-audio')
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  audioGeneration(
     @Req() r: UserRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: GenerateVideoDto,
   ) {
-    return this.video.generate(r.user.id, id, dto.collaborationId, dto.scriptVersion);
+    return this.video.generateAudio(r.user.id, id, dto.collaborationId, dto.scriptVersion);
+  }
+  @Post('scripts/:id/generate-video')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  videoGeneration(
+    @Req() r: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: GenerateVideoDto,
+  ) {
+    return this.production.enqueue(r.user.id, id, dto.collaborationId, dto.scriptVersion);
+  }
+  @Get('scripts/:id/video')
+  @Header('Cache-Control', 'no-store')
+  async videoStatus(
+    @Req() r: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('collaborationId', ParseUUIDPipe) collaborationId: string,
+    @Query('scriptVersion', ParseIntPipe) version: number,
+  ) {
+    const job = await this.production.status(r.user.id, id, collaborationId, version);
+    return { job };
+  }
+  @Get('videos/:id/file')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('Cross-Origin-Resource-Policy', 'same-site')
+  async videoFile(
+    @Req() r: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('range') range: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const video = await this.production.file(r.user.id, id);
+    res.setHeader('Accept-Ranges', 'bytes');
+    const options = { type: 'video/mp4', disposition: 'inline; filename="reclama.mp4"' };
+    if (!range) return new StreamableFile(video, options);
+
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    const start = match?.[1] ? Number(match[1]) : Math.max(0, video.length - Number(match?.[2]));
+    const end =
+      match?.[1] && match[2] ? Math.min(Number(match[2]), video.length - 1) : video.length - 1;
+    if (!match || start > end || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+      res.status(416).setHeader('Content-Range', `bytes */${video.length}`);
+      return;
+    }
+    res.status(206).setHeader('Content-Range', `bytes ${start}-${end}/${video.length}`);
+    return new StreamableFile(video.subarray(start, end + 1), options);
+  }
+  @Get('videos')
+  @Header('Cache-Control', 'no-store')
+  videos(@Req() r: UserRequest) {
+    return this.production.list(r.user.id);
   }
 }

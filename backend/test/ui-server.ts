@@ -37,6 +37,7 @@ async function main() {
       'src/005-messages.sql',
       'src/006-credits.sql',
       'src/007-billing.sql',
+      'src/migrations/022_ai_video.sql',
 
   ])
     await db.query(await readFile(file, 'utf8'));

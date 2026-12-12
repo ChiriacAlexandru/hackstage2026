@@ -1,4 +1,5 @@
 import { authHttp } from '@/features/public/api/auth';
+import { AUTH_API_BASE_URL } from '@/config/app';
 import type { AdvertisementScript } from '../../../../../backend/src/ai-studio/schemas/advertisement-script.schema';
 export type { AdvertisementScript };
 export interface Eligibility {
@@ -8,6 +9,16 @@ export interface Eligibility {
   collaborationId: string | null;
   influencerId: string | null;
 }
+export interface VideoJob {
+  id: string;
+  status: 'PENDING' | 'PREPARING' | 'RENDERING' | 'READY' | 'FAILED';
+  errorMessage: string | null;
+}
+export interface DashboardVideo extends VideoJob {
+  campaign: string;
+  creator: string;
+}
+export const videoFileUrl = (id: string) => `${AUTH_API_BASE_URL}/ai-studio/videos/${id}/file`;
 export type ScriptStatus = 'PENDING' | 'GENERATING' | 'READY' | 'EDITED' | 'FAILED' | 'OUTDATED';
 export interface ScriptSummary {
   id: string;
@@ -45,6 +56,7 @@ const post = <T>(path: string, body: unknown, key?: string) =>
     ...(key ? { headers: { 'Idempotency-Key': key } } : {}),
   });
 export const studioApi = {
+  videos: () => authHttp<DashboardVideo[]>('/ai-studio/videos'),
   summaries: () => authHttp<ScriptSummary[]>('/ai-studio/scripts'),
   list: (productId: string) =>
     authHttp<ScriptSummary[]>(`/ai-studio/products/${productId}/scripts`),
@@ -83,7 +95,16 @@ export const studioApi = {
       `/ai-studio/scripts/${id}/video-eligibility?collaborationId=${encodeURIComponent(collaborationId)}`,
     ),
   video: (id: string, collaborationId: string, scriptVersion: number) =>
-    post<never>(`/ai-studio/scripts/${id}/generate-video`, { collaborationId, scriptVersion }),
+    post<VideoJob>(`/ai-studio/scripts/${id}/generate-video`, { collaborationId, scriptVersion }),
+  videoStatus: (id: string, collaborationId: string, scriptVersion: number) =>
+    authHttp<{ job: VideoJob | null }>(
+      `/ai-studio/scripts/${id}/video?${new URLSearchParams({ collaborationId, scriptVersion: String(scriptVersion) })}`,
+    ),
+  audio: (id: string, collaborationId: string, scriptVersion: number) =>
+    post<{ audioBase64: string }>(`/ai-studio/scripts/${id}/generate-audio`, {
+      collaborationId,
+      scriptVersion,
+    }),
 };
 export const statusLabel: Record<ScriptStatus, string> = {
   PENDING: 'În așteptare',

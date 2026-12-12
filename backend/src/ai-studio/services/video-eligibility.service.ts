@@ -3,9 +3,9 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  NotImplementedException,
 } from '@nestjs/common';
 import { Database } from '../../database';
+import { MistralSpeechProvider } from '../providers/mistral-speech.provider';
 import { canonicalize } from '../schemas/advertisement-script.schema';
 import { CampaignContextService, contextHash } from './campaign-context.service';
 import { PromptManagementService } from './prompt-management.service';
@@ -15,9 +15,12 @@ export class VideoEligibilityService {
     private readonly db: Database,
     private readonly context: CampaignContextService,
     private readonly prompts: PromptManagementService,
+    private readonly speech: MistralSpeechProvider,
   ) {}
-  async check(brandId: string, scriptId: string, collaborationId?: string) {
+  async check(brandId: string, scriptId: string, collaborationId?: string, version?: number) {
     const row = await this.prompts.owned(brandId, scriptId);
+    if (version !== undefined && row.current_version !== version)
+      throw new ConflictException('Versiunea scenariului s-a modificat.');
     const ctx = await this.prompts.refreshStatus(row);
     const no = (reason: string, message: string) => ({
       allowed: false,
@@ -110,16 +113,17 @@ export class VideoEligibilityService {
       influencerId: co.influencer_id as string,
     };
   }
-  async generate(brandId: string, id: string, collaborationId: string, version: number) {
+  async generateAudio(brandId: string, id: string, collaborationId: string, version: number) {
     const row = await this.prompts.owned(brandId, id);
     if (row.current_version !== version)
       throw new ConflictException('Versiunea scenariului s-a modificat.');
-    const result = await this.check(brandId, id, collaborationId);
-    if (!result.allowed) throw new ForbiddenException(result);
-    throw new NotImplementedException({
-      code: 'VIDEO_PROVIDER_NOT_CONFIGURED',
-      message: 'Modulul de producție video este în curs de configurare.',
-    });
+    const result = await this.check(brandId, id, collaborationId, version);
+    if (!result.allowed || !result.influencerId) throw new ForbiddenException(result);
+    const audio = await this.speech.synthesize(result.influencerId, row.current_content.audioScript);
+    const current = await this.check(brandId, id, collaborationId, version);
+    if (!current.allowed || current.influencerId !== result.influencerId)
+      throw new ForbiddenException(current);
+    return audio;
   }
   async approvals(userId: string) {
     const { rows } = await this.db.query(

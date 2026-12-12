@@ -20,11 +20,13 @@ import type { BrandCampaign, BrandProduct } from '../api/types';
 import {
   studioApi,
   statusLabel,
+  videoFileUrl,
   type AdvertisementScript,
   type Eligibility,
   type ScriptDetail,
   type ScriptSummary,
   type ScriptVersion,
+  type VideoJob,
 } from './api';
 type Tab = 'script' | 'audio' | 'image' | 'video' | 'scenes' | 'history';
 const tabs: Array<{ id: Tab; label: string }> = [
@@ -127,6 +129,40 @@ export function PromptEditor({
   const [versions, setVersions] = useState<ScriptVersion[]>([]);
   const [preview, setPreview] = useState<ScriptVersion | null>(null);
   const [eligibility, setEligibility] = useState<Eligibility | null>(null);
+  const [videoState, setVideoState] = useState<{ key: string; job: VideoJob | null }>();
+  const [videoRefresh, setVideoRefresh] = useState(0);
+  const videoScriptId = detail?.id;
+  const videoVersion = detail?.version;
+  const videoKey = JSON.stringify([videoScriptId, videoVersion, collaborationId]);
+  const videoJob = videoState?.key === videoKey ? videoState.job : null;
+  const videoRunning = videoJob && ['PENDING', 'PREPARING', 'RENDERING'].includes(videoJob.status);
+  useEffect(() => {
+    if (!videoScriptId || !videoVersion || !collaborationId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const { job } = await studioApi.videoStatus(videoScriptId, collaborationId, videoVersion);
+        if (!active) return;
+        setVideoState({ key: videoKey, job });
+        if (job && ['PENDING', 'PREPARING', 'RENDERING'].includes(job.status))
+          timer = setTimeout(() => void poll(), 4000);
+      } catch {
+        if (active) timer = setTimeout(() => void poll(), 8000);
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [videoScriptId, videoVersion, collaborationId, videoKey, videoRefresh]);
+  const [audio, setAudio] = useState<{ key: string; url: string } | null>(null);
+  useEffect(() => {
+    return () => {
+      if (audio) URL.revokeObjectURL(audio.url);
+    };
+  }, [audio]);
   const [refresh, setRefresh] = useState(0);
   const keys = useRef(new Map<string, string>());
   const requestKey = (signature: string) => {
@@ -296,7 +332,7 @@ export function PromptEditor({
       await fn();
     } catch (e) {
       setError(
-        e instanceof ApiError && e.status === 409
+        e instanceof ApiError && e.status === 409 && name !== 'video'
           ? 'Conflict de versiune. Copiază modificările și reîncarcă scenariul înainte de salvare.'
           : message(e),
       );
@@ -422,6 +458,8 @@ export function PromptEditor({
       .split(/\s+/)
       .filter(Boolean).length || 0;
   const videoDisabled = dirty || !!busy || generating || !eligibility?.allowed;
+  const audioKey = JSON.stringify([detail?.id, detail?.version, collaborationId]);
+  const audioUrl = !dirty && eligibility?.allowed && audio?.key === audioKey ? audio.url : null;
   const videoMessage = dirty
     ? 'Salvează modificările înainte de generare.'
     : !collaborationId
@@ -458,20 +496,16 @@ export function PromptEditor({
             </Button>
             <span title={videoMessage}>
               <Button
-                disabled={videoDisabled}
+                disabled={videoDisabled || !!videoRunning || videoJob?.status === 'READY'}
+                loading={busy === 'video' || !!videoRunning}
                 icon={<Film size={16} aria-hidden />}
                 onClick={() =>
                   void run('video', async () => {
                     if (!detail || !collaborationId) return;
-                    try {
-                      await studioApi.video(detail.id, collaborationId, detail.version);
-                    } catch (e) {
-                      if (e instanceof ApiError && e.status === 501) {
-                        toast.info('Modulul de producție video este în curs de configurare.');
-                        return;
-                      }
-                      throw e;
-                    }
+                    const job = await studioApi.video(detail.id, collaborationId, detail.version);
+                    setVideoState({ key: videoKey, job });
+                    setTab('video');
+                    setVideoRefresh((value) => value + 1);
                   })
                 }
               >
@@ -659,6 +693,47 @@ export function PromptEditor({
                     </Notice>
                   </>
                 )}
+                {tab === 'audio' && (
+                  <div className="space-y-3">
+                    <span title={videoMessage}>
+                      <Button
+                        disabled={videoDisabled}
+                        loading={busy === 'audio'}
+                        onClick={() =>
+                          void run('audio', async () => {
+                            if (!detail || !collaborationId) return;
+                            const { audioBase64 } = await studioApi.audio(
+                              detail.id,
+                              collaborationId,
+                              detail.version,
+                            );
+                            const bytes = Uint8Array.from(atob(audioBase64), (c) =>
+                              c.charCodeAt(0),
+                            );
+                            const url = URL.createObjectURL(
+                              new Blob([bytes], { type: 'audio/mpeg' }),
+                            );
+                            setAudio({ key: audioKey, url });
+                          })
+                        }
+                      >
+                        Generează vocea influencerului
+                      </Button>
+                    </span>
+                    {audioUrl && (
+                      <>
+                        <audio
+                          controls
+                          src={audioUrl}
+                          aria-label="Vocea generată a influencerului"
+                        />
+                        <a className="underline" href={audioUrl} download="voce-influencer.mp3">
+                          Descarcă MP3
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
                 {tab === 'image' && (
                   <>
                     {aggregate('imagePrompt', 'imagePrompt', 'Prompt imagine (English)')}
@@ -673,6 +748,29 @@ export function PromptEditor({
                 )}
                 {tab === 'video' && (
                   <>
+                    {videoRunning && (
+                      <Notice tone="info">
+                        {videoJob.status === 'RENDERING'
+                          ? 'fal.ai randează reclama.'
+                          : 'Se pregătesc imaginea și vocea creatorului.'}
+                      </Notice>
+                    )}
+                    {videoJob?.status === 'FAILED' && (
+                      <Notice tone="error">
+                        {videoJob.errorMessage || 'Generarea video a eșuat.'}
+                      </Notice>
+                    )}
+                    {videoJob?.status === 'READY' && eligibility?.allowed && (
+                      <video
+                        key={videoJob.id}
+                        className="max-h-96 w-full rounded-control"
+                        src={videoFileUrl(videoJob.id)}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label="Reclama generată"
+                      />
+                    )}
                     {aggregate('videoPrompt', 'videoPrompt', 'Prompt video (English)')}
                     {aggregate('negativePrompt', 'negativePrompt', 'Negative prompt (English)')}
                     <CopyButton value={draft.scenes.map((s) => s.videoPrompt).join('\n\n')} />
