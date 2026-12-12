@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Header, Get, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService, AuthUser } from './auth.service';
@@ -14,7 +14,7 @@ export class AuthController {
   res.cookie(SESSION_COOKIE,raw,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/api',...(dto.remember?{maxAge:seconds*1000}:{})});
   return {userId:user.id,accountType:user.role,demo:false,user};
  }
- @Get('auth/me') @UseGuards(AuthGuard) me(@Req() req:Request&{user:AuthUser}) { return req.user; }
+ @Get('auth/me') @Header('Cache-Control', 'private, no-store') @UseGuards(AuthGuard) me(@Req() req:Request&{user:AuthUser}) { return req.user; }
  @Post('auth/logout') async logout(@Req() req:Request,@Res({passthrough:true}) res:Response) { await this.auth.logout(req.cookies?.[SESSION_COOKIE]); res.clearCookie(SESSION_COOKIE,{path:'/api',sameSite:'lax',secure:process.env.NODE_ENV==='production'}); return {ok:true}; }
  @Post('auth/forgot-password') forgot(@Body() dto:EmailDto) { return this.auth.requestToken(dto.email,'reset'); }
  @Post('auth/resend-verification') resend(@Body() dto:EmailDto) { return this.auth.requestToken(dto.email,'verify'); }

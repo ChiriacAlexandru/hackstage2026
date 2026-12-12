@@ -61,9 +61,9 @@ export const creatorApi = {
       return { ok: true };
     }),
 
-  getServices: () => get<T.Service[]>('/creator/services', () => demoStore.getSnapshot().creatorServices),
-  saveService: (s: T.Service) =>
-    send('PUT', `/creator/services/${s.id}`, s, () => demoStore.saveService(s)),
+  getServices: () => authHttp<T.Service[]>('/creator/services'),
+  saveService: (s: T.Service) => authHttp<T.Service>('/creator/services/'+encodeURIComponent(s.id),{method:'PUT',body:JSON.stringify(s)}),
+  deleteService: (id: string) => authHttp('/creator/services/'+encodeURIComponent(id),{method:'DELETE',body:'{}'}),
 
   getRequests: () => authHttp<T.CollabRequest[]>('/creator/requests'),
   respondRequest: (id: string, decision: 'accepted' | 'declined', note?: string) => authHttp<{ok:boolean}>(`/creator/requests/${id}/respond`, {method:'POST',body:JSON.stringify({decision,note})}),

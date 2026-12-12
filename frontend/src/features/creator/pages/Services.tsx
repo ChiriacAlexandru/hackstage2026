@@ -14,7 +14,7 @@ const groups: Array<[Service['type'], string, string]> = [
 const blank: Service = { id: '', name: '', type: 'classic', description: '', price: 0, unit: 'per livrabil', deliveryDays: 7, active: true };
 
 export default function Services() {
-  const r = useResource<Service[]>(creatorApi.getServices, []);
+  const r = useResource<Service[]>(creatorApi.getServices, [], false);
   const [edit, setEdit] = useState<Service>();
   const [err, setErr] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -24,15 +24,29 @@ export default function Services() {
     if (!edit) return;
     if (!edit.name.trim() || edit.price <= 0) return setErr('Completează numele și un preț mai mare ca 0.');
     setSaving(true);
-    const s = await creatorApi.saveService({ ...edit, id: edit.id || `sv${Date.now()}` });
-    r.setData((l) => (l.some((x) => x.id === s.id) ? l.map((x) => (x.id === s.id ? s : x)) : [...l, s]));
-    setSaving(false); setEdit(undefined); setMsg('Serviciul a fost salvat.');
+    try {
+      await creatorApi.saveService({...edit,id:edit.id || crypto.randomUUID()});
+      r.reload();
+      setEdit(undefined);
+      setMsg('Serviciul a fost salvat.');
+    } catch (e) {setErr(e instanceof Error ? e.message : 'Salvarea a eșuat.');}
+    finally {setSaving(false);}
   };
-  const toggle = (s: Service) => r.setData((l) => l.map((x) => (x.id === s.id ? { ...x, active: !x.active } : x)));
+  async function toggle(s: Service) {
+    try {await creatorApi.saveService({...s,active:!s.active}); r.reload();}
+    catch {setMsg('Starea nu a putut fi modificată.');}
+  }
+  async function remove() {
+    if (!edit?.id || !window.confirm('Ștergi acest serviciu?')) return;
+    setSaving(true);
+    try {await creatorApi.deleteService(edit.id);setEdit(undefined);r.reload();}
+    catch {setErr('Serviciul nu a putut fi șters.');}
+    finally {setSaving(false);}
+  }
 
   return (
     <>
-      <PageHeader title="Servicii și tarife" description="Prețurile afișate brandurilor. Comisionul platformei (15%) se reține la plată." actions={<Button tone="dark" icon={<Plus size={18} aria-hidden />} onClick={() => { setErr(undefined); setEdit(blank); }}>Adaugă serviciu</Button>} />
+      <PageHeader demo={false} title="Servicii și tarife" description="Serviciile active apar pe profilul tău public." actions={<Button tone="dark" icon={<Plus size={18} aria-hidden />} onClick={() => { setErr(undefined); setEdit(blank); }}>Adaugă serviciu</Button>} />
       {msg && <Notice className="mb-4">{msg}</Notice>}
       <ResourceView {...r}>
         {r.data.length === 0 ? <EmptyState title="Nu ai servicii definite" description="Adaugă cel puțin un serviciu ca brandurile să-ți poată trimite cereri." action={<Button onClick={() => setEdit(blank)}>Adaugă serviciu</Button>} /> : (
@@ -65,7 +79,7 @@ export default function Services() {
         )}
       </ResourceView>
       <Modal open={!!edit} onClose={() => setEdit(undefined)} title={edit?.id ? 'Editează serviciul' : 'Serviciu nou'}
-        footer={<><Button variant="secondary" onClick={() => setEdit(undefined)}>Anulează</Button><Button loading={saving} onClick={save}>Salvează</Button></>}>
+        footer={<>{edit?.id && <Button variant="danger" disabled={saving} onClick={remove}>Șterge</Button>}<Button variant="secondary" onClick={() => setEdit(undefined)}>Anulează</Button><Button loading={saving} onClick={save}>Salvează</Button></>}>
         {edit && (
           <div className="grid gap-4 sm:grid-cols-2">
             {err && <Notice tone="error" className="sm:col-span-2">{err}</Notice>}

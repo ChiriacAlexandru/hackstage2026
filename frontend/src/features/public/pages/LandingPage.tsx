@@ -5,16 +5,13 @@ import {
   Layers,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   Users,
-  Wand2,
 } from 'lucide-react';
-import { demoStore, useDemoStore } from '@/core/demoStore';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { useAsync } from '../shared/hooks/useAsync';
-import { getFeaturedCreators } from '../api';
-import { ButtonLink, DemoBadge, ErrorState, EmptyState } from '../shared/components/ui';
-import { CreatorCard, CreatorCardSkeleton, CreatorGrid } from '../shared/components/creator';
+import { authHttp } from '../api/auth';
+import { ButtonLink, ErrorState, EmptyState } from '../shared/components/ui';
+import { CreatorCardSkeleton, CreatorGrid } from '../shared/components/creator';
 import { SemanticSearchBar } from '../features/marketplace';
 import { LandingWorld3D } from '../components/landing/LandingWorld3D';
 import { HeroCard3D } from '../components/landing/HeroCard3D';
@@ -29,7 +26,7 @@ const MARQUEE_ITEMS = [
   'Entertainment 2.0 · AI Creator Marketplace',
   'Analiză AI Imagine & Voce',
   'Licențiere cu Acord Explicit',
-  'Potrivire Semantică în Timp Real',
+  'Căutare în marketplace',
   'Aprobare Obligatorie pe Fiecare Reclamă',
   'Zero Spam · Mesaje cu Credite',
   'Plăți în Escrow Securizat',
@@ -39,52 +36,13 @@ const MARQUEE_ITEMS = [
 export default function LandingPage() {
   useDocumentTitle();
   const navigate = useNavigate();
-  useDemoStore();
-  const featured = useAsync(getFeaturedCreators, []);
+  const featured = useAsync(async () => (await authHttp<{items:{id:string;username:string;displayName:string;location:string;bio:string}[]}>('/marketplace/creators')).items.slice(0,4), []);
 
-  const allCreators = demoStore.getPublicCreators();
-  const categoriesCount = new Set(allCreators.flatMap((c) => c.categories)).size;
-  const aiReadyCount = allCreators.filter((c) => c.acceptsAiLicensing).length;
-  const avgEng = allCreators.length
-    ? allCreators.reduce((sum, c) => {
-        const avg = c.platforms.reduce((s, p) => s + p.engagementRate, 0) / Math.max(1, c.platforms.length);
-        return sum + avg;
-      }, 0) / allCreators.length
-    : 5.2;
-
+  const stats = useAsync(() => authHttp<{creators:number;categories:number}>('/marketplace/stats'), []);
+  const metrics = stats.data;
   const kpis = [
-    {
-      label: 'Creatori în marketplace',
-      icon: Users,
-      value: <AnimatedCounter value={allCreators.length} suffix="+" />,
-      hint: 'Profiluri publice verificate',
-      barPct: 86,
-      accent: false,
-    },
-    {
-      label: 'Categorii active',
-      icon: Layers,
-      value: <AnimatedCounter value={categoriesCount} />,
-      hint: 'Beauty, Tech, Sport, Lifestyle',
-      barPct: 74,
-      accent: true,
-    },
-    {
-      label: 'Engagement mediu',
-      icon: TrendingUp,
-      value: <AnimatedCounter value={avgEng} decimals={1} suffix="%" />,
-      hint: 'Peste media organică din piață',
-      barPct: 82,
-      accent: false,
-    },
-    {
-      label: 'Licențiere AI disponibilă',
-      icon: Wand2,
-      value: <AnimatedCounter value={aiReadyCount} suffix=" profiluri" />,
-      hint: 'Consimțământ imagine & voce',
-      barPct: 68,
-      accent: true,
-    },
+    {label:'Creatori publicați',icon:Users,value:metrics?.creators,hint:'Profiluri publice',accent:false},
+    {label:'Categorii active',icon:Layers,value:metrics?.categories,hint:'Categorii principale',accent:true},
   ];
 
   return (
@@ -130,7 +88,7 @@ export default function LandingPage() {
             </div>
 
             <div className="min-w-0">
-              <HeroCard3D />
+              <HeroCard3D creators={featured.data ?? []} loading={featured.status === "loading"} />
             </div>
           </div>
         </section>
@@ -171,11 +129,10 @@ export default function LandingPage() {
                       </div>
                       <dt className="z-layer-1 mt-4 text-caption text-ondark-muted">{k.label}</dt>
                       <dd className={`z-layer-2 mt-1 text-[30px] font-bold ${k.accent ? 'text-primary' : 'text-ondark'}`}>
-                        {k.value}
+                        {k.value === undefined ? "—" : <AnimatedCounter value={k.value} />}
                       </dd>
                       <p className="z-layer-1 mt-1 text-caption text-ondark-muted">{k.hint}</p>
                       <div className="z-layer-1 mt-3 h-1 overflow-hidden rounded-full bg-canvas">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${k.barPct}%` }} />
                       </div>
                     </div>
                   </TiltCard>
@@ -193,11 +150,10 @@ export default function LandingPage() {
                 <div>
                   <div className="flex items-center gap-3">
                     <h2 id="featured-title" className="text-h1">
-                      Creatori verificați
+                      Creatori publicați
                     </h2>
-                    <DemoBadge />
                   </div>
-                  <p className="mt-2 text-ondark-muted">Profiluri cu statistici analizate și tarife transparente.</p>
+                  <p className="mt-2 text-ondark-muted">Explorează profilurile publicate de creatori.</p>
                 </div>
                 <ButtonLink to="/explore" variant="outlineDark">
                   Vezi tot marketplace-ul
@@ -224,12 +180,15 @@ export default function LandingPage() {
               />
             )}
             {featured.status === 'success' && featured.data.length > 0 && (
-              <CreatorGrid label="Creatori verificați">
+              <CreatorGrid label="Creatori publicați">
                 {featured.data.map((c, idx) => (
                   <li key={c.id}>
                     <Reveal delayMs={idx * 70} className="h-full">
                       <TiltCard maxTilt={6} className="card-3d-light h-full">
-                        <CreatorCard creator={c} />
+                        <div className="rounded-card bg-surface p-5 text-on-light">
+                          <ButtonLink to={'/creators/'+encodeURIComponent(c.username)}>{c.displayName}</ButtonLink>
+                          <p className="mt-2">@{c.username}{c.location ? ' · '+c.location : ''}</p>
+                        </div>
                       </TiltCard>
                     </Reveal>
                   </li>
@@ -330,7 +289,7 @@ export default function LandingPage() {
                   <div className="relative z-10">
                     <div className="z-layer-2 mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2">
                       <span className="rounded-full border border-line-dark bg-canvas px-3 py-1 text-caption font-semibold text-primary shadow-sm">
-                        {allCreators.length}+ Creatori
+                        {metrics ? metrics.creators + " creatori publicați" : "Vezi creatorii"}
                       </span>
                       <span className="rounded-full border border-line-dark bg-canvas px-3 py-1 text-caption font-semibold text-ondark shadow-sm">
                         AI Studio Live
