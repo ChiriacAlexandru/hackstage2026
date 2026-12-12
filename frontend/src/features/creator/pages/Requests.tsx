@@ -20,10 +20,13 @@ export default function Requests() {
 
   const respond = async () => {
     if (!act) return;
-    setBusy(true); await creatorApi.respondRequest(act.req.id, act.decision, note);
+    setBusy(true);
+    try { await creatorApi.respondRequest(act.req.id, act.decision, note);
     r.setData((l) => l.map((x) => (x.id === act.req.id ? { ...x, status: act.decision } : x)));
     setBusy(false); setMsg(act.decision === 'accepted' ? `Ai acceptat cererea de la ${act.req.brand}. Colaborarea apare în Colaborări active.` : `Ai refuzat cererea de la ${act.req.brand}.`);
     setAct(undefined); setNote('');
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Răspunsul nu a putut fi salvat.'); }
+    finally { setBusy(false); }
   };
   const list = r.data.filter((x) => x.status === tab);
   const count = (s: Tab) => r.data.filter((x) => x.status === s).length;
@@ -68,7 +71,7 @@ export default function Requests() {
         {act && (
           <div className="space-y-4">
             {act.decision === 'accepted' ? (
-              <p>Accepți colaborarea cu <strong>{act.req.brand}</strong> pentru <strong>{fmtMoney(act.req.budget)}</strong>. Vei primi aproximativ <strong>{fmtMoney(act.req.budget * 0.85)}</strong> după comisionul de 15%. Suma e blocată în escrow până la livrare.{act.req.type === 'ai_ad' && ' Pentru reclamele AI vei semna separat licența (Licențiere), cu consimțământ explicit.'}</p>
+              <p>Accepți oferta de colaborare cu <strong>{act.req.brand}</strong>, cu bugetul propus de <strong>{fmtMoney(act.req.budget)}</strong>. Această acțiune nu procesează plăți.{act.req.type === 'ai_ad' && ' Pentru reclamele AI vei semna separat licența din Licențiere și vei aproba fiecare versiune a scenariului.'}</p>
             ) : <p>Brandul va fi notificat. Poți adăuga un motiv (opțional).</p>}
             <TextArea label={act.decision === 'accepted' ? 'Mesaj pentru brand (opțional)' : 'Motiv (opțional)'} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>

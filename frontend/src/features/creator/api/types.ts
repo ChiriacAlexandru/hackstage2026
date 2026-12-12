@@ -46,6 +46,7 @@ export interface License {
 }
 export interface Restrictions { categories: string[]; brands: string[]; keywords: string[]; requireManualApproval: boolean }
 export interface Approval {
+  version?: number; content?: Record<string, unknown>;
   id: string; brand: string; product: string; licenseId: string; format: string; channel: string; script: string;
   caption: string; usesImage: boolean; usesVoice: boolean; submittedAt: string; expiresAt: string; duration: string;
 }

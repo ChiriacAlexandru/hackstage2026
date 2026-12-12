@@ -1,1 +1,23 @@
-{"name":"hackstage","private":true,"workspaces":["frontend","backend"],"scripts":{"dev":"concurrently -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"","build":"npm run build --workspaces","test":"npm test -w backend","db:migrate":"npm run db:migrate -w backend"},"devDependencies":{"concurrently":"^9.2.1"}}
+{
+  "name": "hackstage",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build --workspaces",
+    "test": "npm test -w backend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "lint": "eslint backend/src backend/test backend/scripts frontend/src/features/brand/ai-studio frontend/tests",
+    "test:ui": "npm exec -w frontend -- playwright test",
+    "test:ai:live": "npm run build -w backend && npm exec -w backend -- tsx scripts/live-ai-smoke.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.75.0"
+  }
+}

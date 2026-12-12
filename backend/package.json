@@ -19,12 +19,15 @@
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.3",
     "helmet": "^8.1.0",
+    "openai": "^7.74.0",
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "resend": "^6.0.0",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@nestjs/testing": "^11.2.12",
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",

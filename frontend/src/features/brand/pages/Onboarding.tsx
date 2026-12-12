@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,11 +13,11 @@ export default function Onboarding() {
   const nav = useNavigate();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
-    companyName: 'Lumina Skincare SRL',
-    industry: 'Cosmetice & îngrijire',
-    website: 'https://luminaskincare.demo',
-    cui: 'RO41829310',
-    targetAudience: 'Femei și bărbați 22–42 ani, urban, interesați de skincare bazat pe ingrediente.',
+    companyName: '',
+    industry: '',
+    website: '',
+    cui: '',
+    targetAudience: '',
     objectives: ['Lansare produs', 'Reclame AI scalabile'] as string[],
     productName: '',
     productCategory: 'Beauty',
@@ -27,6 +27,7 @@ export default function Onboarding() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  useEffect(() => { void brandApi.getCompany().then(company => setForm(f => ({...f,companyName:f.companyName||company.name,industry:f.industry||company.industry,website:f.website||company.website,cui:f.cui||company.cui,targetAudience:f.targetAudience||company.targetAudience}))).catch(() => toast.error('Nu am putut încărca datele companiei.')); }, []);
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -46,17 +47,17 @@ export default function Onboarding() {
     if (!validate()) return;
     if (step < steps.length - 1) return setStep(step + 1);
     setSaving(true);
-    await brandApi.completeOnboarding(form);
+    try { await brandApi.completeOnboarding(form);
     if (form.productName.trim()) {
       await brandApi.saveProduct({
-        id: `prod-${Date.now()}`,
+        id: '',
         name: form.productName.trim(),
         category: form.productCategory,
         price: Number(form.productPrice) || 0,
         sku: `SKU-${Date.now().toString().slice(-4)}`,
         url: form.website,
-        description: form.productDesc.trim() || 'Produs adăugat în timpul configurării inițiale.',
-        keyBenefits: ['Produs configurat în onboarding'],
+        description: form.productDesc.trim(),
+        keyBenefits: [],
         targetAudience: form.targetAudience,
         active: true,
       });
@@ -64,6 +65,8 @@ export default function Onboarding() {
     setSaving(false);
     toast.success('Configurarea brandului a fost finalizată!');
     nav('/brand/dashboard');
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Configurarea nu a putut fi salvată.'); }
+    finally { setSaving(false); }
   };
 
   return (

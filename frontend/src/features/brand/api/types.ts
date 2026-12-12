@@ -66,6 +66,7 @@ export interface BrandProduct {
   keyBenefits: string[];
   targetAudience: string;
   active: boolean;
+  imageUrl?: string;
 }
 
 export type CampaignStatus = 'draft' | 'active' | 'paused' | 'completed';
@@ -86,7 +87,16 @@ export interface BrandCampaign {
   brief: string;
   targetAudience: string;
   deliverables: string[];
+  language?: string;
+  durationSeconds?: number;
+  aspectRatio?: string;
+  tone?: string;
+  visualStyle?: string;
+  callToAction?: string;
+  requirements?: string;
+  restrictions?: string;
   creators: Array<{
+    collaborationId?: string;
     id: string;
     name: string;
     handle: string;

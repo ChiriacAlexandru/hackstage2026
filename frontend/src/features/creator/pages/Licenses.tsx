@@ -25,15 +25,17 @@ export default function Licenses() {
 
   const sign = async () => {
     if (!consentFor || !canSign) return;
-    setBusy(true); await creatorApi.giveLicenseConsent(consentFor.id, c);
+    setBusy(true); try { await creatorApi.giveLicenseConsent(consentFor.id, c);
     r.setData((l) => l.map((x) => (x.id === consentFor.id ? { ...x, status: 'active' } : x)));
     setBusy(false); setMsg(`Licența pentru ${consentFor.brand} este activă. Fiecare reclamă va veni la tine pentru aprobare.`); setConsentFor(undefined); setTab('active');
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Acordul nu a putut fi salvat.'); } finally {setBusy(false);}
   };
   const revoke = async () => {
     if (!revokeFor) return;
-    setBusy(true); await creatorApi.revokeLicense(revokeFor.id);
+    setBusy(true); try { await creatorApi.revokeLicense(revokeFor.id);
     r.setData((l) => l.map((x) => (x.id === revokeFor.id ? { ...x, status: 'revoked' } : x)));
     setBusy(false); setMsg(`Licența pentru ${revokeFor.brand} a fost revocată.`); setRevokeFor(undefined);
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Revocarea nu a putut fi salvată.'); } finally {setBusy(false);}
   };
 
   return (
