@@ -46,11 +46,11 @@ export class CatalogController {
    await this.db.query('DELETE FROM catalog_items WHERE owner_id=$1 AND kind=$2 AND id=$3',[user,kind,id]);
    return {ok:true};
  }
- @Get('brand/products') @UseGuards(AuthGuard) @Roles('brand') @Header('Cache-Control','private, no-store')
+ @Get('legacy/brand/products') @UseGuards(AuthGuard) @Roles('brand') @Header('Cache-Control','private, no-store')
  products(@Req() r:Session) {return this.list(r.user.id,'products');}
- @Put('brand/products/:id') @UseGuards(AuthGuard) @Roles('brand')
+ @Put('legacy/brand/products/:id') @UseGuards(AuthGuard) @Roles('brand')
  product(@Req() r:Session,@Param('id') id:string,@Body() item:Product) {return this.save(r.user.id,'products',item,id);}
- @Delete('brand/products/:id') @UseGuards(AuthGuard) @Roles('brand')
+ @Delete('legacy/brand/products/:id') @UseGuards(AuthGuard) @Roles('brand')
  deleteProduct(@Req() r:Session,@Param('id') id:string) {return this.remove(r.user.id,'products',id);}
  @Get('creator/services') @UseGuards(AuthGuard) @Roles('creator') @Header('Cache-Control','private, no-store')
  services(@Req() r:Session) {return this.list(r.user.id,'services');}

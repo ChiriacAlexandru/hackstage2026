@@ -87,27 +87,114 @@ Pe acest calculator există o instanță PostgreSQL izolată în `.local-postgre
 & 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .local-postgres -l .local-postgres/server.log -o '-p 55432 -h 127.0.0.1' start
 ```
 
+Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale și fișierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` și Docker sau propriul PostgreSQL.
 
-Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale ?i fi?ierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` ?i Docker sau propriul PostgreSQL.
+## AI Studio — etapa 1
 
-## Conectare YouTube
+SDK oficial OpenAI, Responses API, `store:false`, Structured Outputs și Zod, conform [documentației oficiale](https://developers.openai.com/api/docs/guides/structured-outputs). Model implicit: [gpt-4.1-mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini); modelul efectiv este configurabil, iar cel raportat de furnizor este păstrat în baza de date.
 
-Activează YouTube Data API v3 într-un proiect Google Cloud și creează un client OAuth de tip Web application. Configurează ecranul de consimțământ și adaugă contul Google la utilizatorii de test dacă aplicația este în modul Testing.
+În `backend/.env`, exclusiv pe server:
 
-Înregistrează `http://localhost:5173/api/creator/youtube/callback` ca redirect URI pentru dezvoltare. În producție folosește adresa HTTPS prin aceeași origine ca frontendul, astfel încât callback-ul să primească sesiunea aplicației. Configurează `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` și `YOUTUBE_REDIRECT_URI` în `backend/.env`, aplică migrările și repornește backendul.
+```dotenv
+OPENAI_API_KEY=
+OPENAI_SCRIPT_MODEL=gpt-4.1-mini
+OPENAI_SCRIPT_TIMEOUT_MS=60000
+OPENAI_SCRIPT_MAX_OUTPUT_TOKENS=6000
+```
 
-Din Conturi sociale, selectează „Autorizează YouTube și importă statistici”. Aplicația cere acces doar pentru citire și salvează canalul și statisticile importate în PostgreSQL. Pentru actualizare, repetă autorizarea. Aplicația nu păstrează tokenurile Google.
+Modificările de environment necesită repornirea backendului. O cheie lipsă sau o eroare OpenAI nu împiedică salvarea campaniei; scenariul ajunge în `FAILED`, cu un cod de eroare sigur pentru client. Nu se returnează conținut inventat drept rezultat AI.
 
-## Conectare Instagram, TikTok și Facebook
+### Flux de verificare
 
-Configurează câmpurile CLIENT_ID, CLIENT_SECRET și REDIRECT_URI cu prefixul platformei din backend/.env.example. Pentru TikTok, CLIENT_ID este cheia aplicației (Client key).
+1. Intră ca brand și completează identitatea din `/brand/settings`: descriere, ton și public. Datele fiscale/de contact nu sunt trimise modelului.
+2. În `/brand/products`, creează un produs cu nume, descriere factuală, beneficii, categorie, preț, public și URL imagine opțional.
+3. Creează o campanie AI/hibridă prin formularul existent: produs, brief, canale, limbă, durată, format, ton, CTA și restricții. Un draft nu pornește automat OpenAI. Lansarea creează un job durabil pentru scenariul general.
+4. Revino la produse și apasă **Vezi prompt**. Selectează campania și varianta generală sau colaborarea. Pollingul urmărește generarea activă; erorile permit regenerare manuală.
+5. Editează în taburile Scenariu, Audio, Imagine, Video și Scene. Pentru mai multe scene, textele/prompturile complete sunt derivate din scene și se editează individual. Salvarea crește versiunea; originalul rămâne păstrat. Verifică persistența după refresh.
+6. **Regenerează cu AI** acceptă instrucțiuni și poate folosi versiunea salvată ca referință. Dacă acordul pentru identitatea creatorului nu mai este valid, referința personalizată este omisă. Istoricul păstrează toate versiunile; restaurarea creează o versiune nouă.
+7. Pentru eligibilitate video, selectează în campanie un creator real cu email verificat. Creatorul acceptă invitația în `/creator/requests`, semnează acordurile separate în `/creator/licenses` și aprobă versiunea scenariului din `/creator/approvals`.
+8. Selectează colaborarea în editor. Un scenariu specific creatorului generat înaintea acordului trebuie regenerat după acord: contextul autorizat s-a schimbat. Creatorul aprobă versiunea curentă. Butonul video devine activ numai după toate verificările; apelul răspunde deliberat **HTTP 501 / VIDEO_PROVIDER_NOT_CONFIGURED**. Nu există încă producție media sau debitări pentru un videoclip fictiv.
 
-În portalul furnizorului, înregistrează URL-ul HTTPS al aplicației urmat de /api/creator/social-oauth/PLATFORMA/callback. Înlocuiește PLATFORMA cu instagram, tiktok sau facebook. Callback-ul trebuie să folosească aceeași origine ca frontendul pentru a primi sesiunea.
+Acceptarea altei campanii, colaborările clasice, acordurile revocate/expirate, restricțiile creatorului și schimbările de context nu autorizează producția. Aprobarea este legată de versiunea și hash-ul exact al scenariului; salvările ulterioare cer o aprobare nouă. Aprobarea scenariului nu reprezintă aprobarea publicării unui videoclip final.
 
-| Platformă | Produs și permisiuni |
-| --- | --- |
-| Instagram | Instagram API with Instagram Login, instagram_business_basic, cont profesional |
-| TikTok | Login Kit Web, user.info.basic, user.info.profile, user.info.stats |
-| Facebook | Facebook Login, pages_show_list, pages_read_engagement. Selectează o singură Pagină administrată la autorizare. |
+### Migrații și consistență
 
-Acordă acces conturilor de test în portalurile furnizorilor. Pentru lansare, obține aprobările necesare pentru permisiunile cerute. Aplică migrările și repornește backendul. Din Conturi sociale, autorizează platforma și verifică profilul și statisticile importate. Pentru actualizare, repetă autorizarea. Tokenurile furnizorilor nu sunt păstrate.
+- `002_ai_studio.sql`: extinde profilurile existente și adaugă `products`, `campaigns`, `collaborations`, `ai_licenses`, `ai_advertisement_scripts`, `ai_script_versions`, `ai_generation_jobs`, `ai_script_approvals`.
+- `003_ai_integrity.sql`: amprente pentru idempotency, decizii de aprobare/respingere și trigger comun de invalidare.
+- `004_brand_context.sql`: persistă setările existente ale brandului, fără duplicarea identității din `users`.
+
+Aplicare: `npm run db:migrate`. Runnerul aplică incremental versiunile 2–4 într-o tranzacție, cu advisory lock, păstrând migrarea inițială de auth.
+
+Un produs poate avea mai multe campanii; o campanie, mai multe colaborări. Există un scenariu general și variante per colaborare. Snapshotul trimis modelului, hash-ul contextului, răspunsul original și conținutul editabil sunt separate. Scenele sunt sursa de adevăr pentru dialog și prompturile agregate. Backendul validează durata, ordinea, continuitatea, limba configurată, canalele, limitele de lungime și bugetul discursului.
+
+Joburile sunt revendicate atomic din PostgreSQL (`SKIP LOCKED`), fără tranzacții deschise în timpul OpenAI. Un singur job activ este permis pe scenariu. Un proces întrerupt nu reapelează automat un job cu rezultat incert: lease-ul expiră, istoricul rămâne, iar brandul poate reîncerca explicit. Lipsa unui job după salvarea campaniei este recuperată de worker. SDK-ul are un retry pentru erori temporare, timeout și termen total de anulare. Logurile conțin ID, model, durată, tokeni și coduri de eroare, fără chei sau textul privat al campaniei.
+
+Generarea/regenerarea are limită de 5 cereri/minut/endpoint/IP. Pentru mai multe instanțe, storage-ul de throttling trebuie partajat; coada PostgreSQL este deja comună.
+
+### Endpointuri AI Studio
+
+Prefix `/api`, sesiune brand obligatorie. `Idempotency-Key` (1–128 caractere: litere, cifre, `.`, `_`, `:`, `-`) este obligatoriu la creare campanie, generare și regenerare; alt payload cu aceeași cheie produce 409. Generarea returnează `{id}`, apoi clientul citește starea prin GET. Contextul OpenAI este construit server-side din PostgreSQL.
+
+| Metodă | Rută | Date |
+|---|---|---|
+| POST | `/ai-studio/scripts/generate` | campaignId, productId, collaborationId?, additionalInstructions? |
+| GET | `/ai-studio/scripts` | statusuri pentru cardurile produselor brandului |
+| GET | `/ai-studio/products/:productId/scripts` | scenariile campaniilor și colaborărilor produsului |
+| GET | `/ai-studio/scripts/:id` | conținut, original, snapshot, status, model/tokeni și eligibilitate |
+| PATCH | `/ai-studio/scripts/:id` | expectedVersion, content (patch validat complet după aplicare) |
+| POST | `/ai-studio/scripts/:id/regenerate` | expectedVersion?, additionalInstructions?, preserveManualChanges |
+| GET | `/ai-studio/scripts/:id/versions` | conținut, autor, sursă și dată per versiune |
+| POST | `/ai-studio/scripts/:id/versions/:version/restore` | expectedVersion |
+| GET | `/ai-studio/scripts/:id/video-eligibility?collaborationId=UUID` | motiv explicit când producția nu este permisă |
+| POST | `/ai-studio/scripts/:id/generate-video` | collaborationId, scriptVersion; 403/409 sau 501 când eligibil |
+
+API-uri fundamentale, cu autentificarea existentă:
+
+- Brand: `GET/PUT /brand/settings`; `GET/POST /brand/products`; `PUT/DELETE /brand/products/:id`; `GET/POST /brand/campaigns`; `GET/PATCH /brand/campaigns/:id`; `GET /brand/influencers` (creatori reali cu email verificat).
+- Creator: `GET /creator/requests`; `POST /creator/requests/:id/respond`; `GET /creator/licenses`; `POST /creator/licenses/:id/consent`; `POST /creator/licenses/:id/revoke`; `GET/PUT /creator/restrictions`; `GET /creator/approvals`; `POST /creator/approvals/<scriptUUID>:<collaborationUUID>` cu `decision`, `version`, `reason?`.
+
+Resursele altui brand răspund cu 404; rolurile nepermise cu 403; conflictele de versiune cu 409. Finanțele, mesageria și producția media rămân în afara acestei etape.
+
+### Fișiere relevante
+
+- `backend/src/ai-studio/`: modul, controller, serviciu, DTO-uri, schema Zod, system prompt versionat, provider OpenAI, context, worker, management versiuni, eligibilitate și contractele pipeline-ului viitor.
+- `backend/src/business/`: modul, controller, serviciu și scheme pentru resursele reale necesare AI Studio.
+- `backend/src/migrations/002_ai_studio.sql`, `003_ai_integrity.sql`, `004_brand_context.sql`; `backend/src/migrate.ts`, `app.module.ts`, `auth.controller.ts`.
+- `frontend/src/features/brand/ai-studio/api.ts`, `PromptEditor.tsx`; paginile `Products.tsx`, `CampaignNew.tsx`, `AiStudio.tsx`, `Onboarding.tsx`; clienții API și tipurile brand/creator.
+- `frontend/src/features/creator/pages/Requests.tsx`, `Licenses.tsx`, `Approvals.tsx` pentru acceptare, consimțământ și aprobarea versiunii.
+- `frontend/src/shared/components/Modal.tsx`, `Tabs.tsx`: modal mare, footer vizibil, modaluri suprapuse și taburi pe alb.
+- `backend/test/ai-schema.test.ts`, `ai-integration.test.ts`, `fixtures/script.ts`, `ui-server.ts`; `backend/scripts/live-ai-smoke.ts`; `frontend/tests/ai-studio.spec.ts`, `teardown.ts`, `playwright.config.ts`.
+- `backend/.env.example`, package files/lockfile, `frontend/vite.config.ts`, `eslint.config.mjs`, `.prettierrc.json`, `.gitignore` și README.
+
+### Verificări
+
+```powershell
+npm run db:migrate
+npm run lint
+npm run build
+# PostgreSQL de dezvoltare, cu drept CREATE SCHEMA:
+$env:TEST_DATABASE_URL='postgresql://user:password@localhost:5432/database'
+npm test
+npm run test:ui
+# Apeluri reale OpenAI, cu costul aferent modelului configurat:
+npm run test:ai:live
+```
+
+Testele folosesc scheme PostgreSQL temporare. Doar providerul OpenAI este înlocuit în testele automate; resursele, autorizarea, API-urile și persistența sunt reale. Testul live efectuează generare și regenerare reale, verifică editarea și istoricul, apoi elimină exclusiv schema sa. Testul de browser folosește Chrome local (`channel:chrome`), porturile 3002/5174 și verifică produs/campanie, cele șase taburi, refresh, dirty guard, restaurare, regenerare și viewporturi 1440/390/320 px. Capturi: `frontend/test-results/`, ignorat de Git.
+
+Etapa următoare implementează providerii din `pipeline.ts`: imagini OpenAI cu referințe autorizate, TTS și durata reală, Kling/fal.ai, lip-sync, FFmpeg, stocarea fișierelor, progresul joburilor media și review separat al rezultatului final. În prezent nu există apeluri către aceste servicii și nu se creează rezultate video false.
+
+
+## Integrarea branchurilor alex, stefania si feature/platform-modules
+
+Main foloseste un singur model pentru produse, campanii si colaborari: tabelele AI Studio. Modulele de colaborari clasice, mesaje si venituri refera aceleasi UUID-uri. Rutele /brand/campaigns sunt administrate de BusinessController; vechiul CampaignController este pastrat ca sursa de referinta, dar nu este inregistrat. Migrarea nu executa vechile CREATE TABLE campaigns/collaborations din 002-campaigns.sql si 003-collaborations.sql. Pentru instalatiile feature existente, pastreaza tabelele originale cu prefixul legacy_platform_, transfera datele in modelul comun si muta referinta mesajelor la colaborarile integrate.
+
+Ruleaza `npm install` si `npm run db:migrate` dupa checkout. Runnerul pastreaza istoricul numeric vechi, iar `module_migrations` identifica modulele dupa nume, evitand suprapunerile numerice dintre branchuri. Detecteaza modulele deja instalate, importa produsele din catalogul anterior si poate fi rulat repetat. Produsele existente in catalog sunt pastrate si in sursa originala.
+
+Flux clasic: profil creator publicat si email confirmat -> produs brand -> campanie clasica/hibrida activa -> oferta din Colaborari -> acceptare din Cereri -> mesaje -> livrare -> feedback/revizie -> aprobare -> suma contractuala vizibila in Venituri. Finalizarea campaniei cere inchiderea colaborarilor, iar bugetul nu poate cobori sub onorariile rezervate. Drafturile se editeaza din detaliile campaniei.
+
+Flux AI: creatorul accepta invitatia, semneaza acordul specific colaborarii in Licentiere si aproba versiunea scenariului in Aprobari. Contractele independente din /licenses apar separat in aceeasi pagina a creatorului; ele nu acorda automat permisiune pentru AI Studio. Profilul brandului sincronizeaza descrierea, tonul si publicul cu datele folosite de AI.
+
+Creditele si documentele de facturare folosesc PostgreSQL. Incarcarea creditelor este o simulare disponibila exclusiv cu NODE_ENV=development; nu exista procesare reala de plati. Productia video ramane neimplementata (501). OAuth necesita cheile din backend/.env.example. Statisticile si celelalte module demonstrative raman explicit demo.
+
+Validare integrare: `npm run lint`, `npm run build`, `npm test` cu TEST_DATABASE_URL si `npm run test:ui`. Testul HTTP acopera si fluxul complet de colaborare, mesageria, veniturile, bugetul si tranzitiile campaniei. Testele de browser verifica AI Studio si editarea drafturilor. Providerul AI este inlocuit in teste; nu se fac apeluri OpenAI platite.

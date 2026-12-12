@@ -11,9 +11,9 @@ export const creatorNav: Array<{ group: string; items: NavItem[] }> = [
   { group: 'General', items: [
     { to: '/creator/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/creator/notifications', label: 'Notificări', icon: Bell, badgeKey: 'notifications' },
-    { to: '/creator/messages', label: 'Mesagerie', icon: MessageSquare, badgeKey: 'messages' },
-    { to: '/creator/requests', label: 'Cereri primite', icon: Inbox, badgeKey: 'requests' },
-    { to: '/creator/collaborations', label: 'Colaborări active', icon: Handshake },
+    { to: '/creator/messages', label: 'Mesagerie', icon: MessageSquare },
+    { to: '/creator/requests', label: 'Cereri primite', icon: Inbox },
+    { to: '/creator/collaborations', label: 'Colaborări', icon: Handshake },
   ] },
   { group: 'Profil și analiză', items: [
     { to: '/creator/profile', label: 'Profil public', icon: UserRound },
@@ -30,7 +30,7 @@ export const creatorNav: Array<{ group: string; items: NavItem[] }> = [
   ] },
   { group: 'Business', items: [
     { to: '/creator/services', label: 'Servicii și tarife', icon: Tag },
-    { to: '/creator/earnings', label: 'Venituri și retrageri', icon: Wallet },
+    { to: '/creator/earnings', label: 'Venituri', icon: Wallet },
     { to: '/creator/settings', label: 'Setări cont', icon: Settings },
     { to: '/creator/onboarding', label: 'Configurare inițială', icon: Rocket },
   ] },
@@ -40,8 +40,8 @@ export const brandNav: Array<{ group: string; items: NavItem[] }> = [
   { group: 'General', items: [
     { to: '/brand/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/brand/notifications', label: 'Notificări', icon: Bell, badgeKey: 'notifications' },
-    { to: '/brand/messages', label: 'Mesagerie', icon: MessageSquare, badgeKey: 'messages' },
-    { to: '/brand/campaigns', label: 'Campanii publicitare', icon: Megaphone, badgeKey: 'campaigns' },
+    { to: '/brand/messages', label: 'Mesagerie', icon: MessageSquare },
+    { to: '/brand/campaigns', label: 'Campanii publicitare', icon: Megaphone },
     { to: '/brand/campaigns/new', label: 'Creare campanie', icon: PlusCircle },
   ] },
   { group: 'Influenceri & AI Matching', items: [

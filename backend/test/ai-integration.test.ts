@@ -33,6 +33,17 @@ test(
       'src/migrations/002_ai_studio.sql',
       'src/migrations/003_ai_integrity.sql',
       'src/migrations/004_brand_context.sql',
+      'src/profiles.sql',
+      'src/social.sql',
+      'src/catalog.sql',
+      'src/youtube.sql',
+      'src/social-oauth.sql',
+      'src/migrations/020_platform_integration.sql',
+      'src/004-licenses.sql',
+      'src/005-messages.sql',
+      'src/006-credits.sql',
+      'src/007-billing.sql',
+
     ])
       await db.query(await readFile(file, 'utf8'));
     let calls = 0;
@@ -186,7 +197,8 @@ test(
           assert.equal(s.body.contextSnapshot.influencer, null);
           assert.ok(!JSON.stringify(s.body.contextSnapshot).includes('Private Contact'));
           script = s.body;
-          [collab1, collab2] = campaign.creators.map((c: any) => c.collaborationId);
+          collab1 = campaign.creators.find((c: any) => c.id === creator.id).collaborationId;
+          collab2 = campaign.creators.find((c: any) => c.id === creator2.id).collaborationId;
         },
       );
       await t.test(

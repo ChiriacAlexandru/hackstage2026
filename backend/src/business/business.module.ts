@@ -7,5 +7,6 @@ import { BusinessService } from './business.service';
   imports: [AuthModule, AiStudioModule],
   controllers: [BusinessController],
   providers: [BusinessService],
+  exports: [BusinessService],
 })
 export class BusinessModule {}

@@ -311,13 +311,26 @@ export class BusinessService {
   }
   async updateCampaign(brandId: string, id: string, input: unknown) {
     const v = parse(CampaignFields.partial().omit({ creators: true, productId: true }), input);
+    const tx = await this.db.connect();
+    try {
+    await tx.query('BEGIN');
     const current = (
-      await this.db.query('SELECT start_date,end_date FROM campaigns WHERE id=$1 AND brand_id=$2', [
+      await tx.query('SELECT start_date,end_date,status FROM campaigns WHERE id=$1 AND brand_id=$2 FOR UPDATE', [
         id,
         brandId,
       ])
     ).rows[0];
     if (!current) throw new NotFoundException();
+    const transitions: Record<string, string[]> = {draft:['draft'],active:['draft','active','paused'],paused:['active','paused'],completed:['active','paused','completed']};
+    if (v.status && !transitions[v.status].includes(current.status)) throw new ConflictException('Tranzitie de stare nepermisa.');
+    if (v.status === 'completed') {
+      const open = await tx.query("SELECT 1 FROM collaborations WHERE campaign_id=$1 AND status NOT IN ('completed','cancelled','declined') LIMIT 1", [id]);
+      if (open.rowCount) throw new ConflictException('Inchide colaborarile deschise inainte de finalizarea campaniei.');
+    }
+    if (v.budget !== undefined) {
+      const reserved = await tx.query("SELECT coalesce(sum(fee),0)::float8 AS total FROM collaborations WHERE campaign_id=$1 AND status NOT IN ('cancelled','declined')", [id]);
+      if (v.budget < reserved.rows[0].total) throw new ConflictException('Bugetul nu poate fi mai mic decat onorariile deja rezervate.');
+    }
     const start = v.startDate || current.start_date.toISOString().slice(0, 10);
     const end = v.endDate || current.end_date.toISOString().slice(0, 10);
     if (end < start) throw new BadRequestException('Data de final trebuie să urmeze începutului.');
@@ -347,7 +360,7 @@ export class BusinessService {
     const values = entries.map(([k, v]) =>
       ['channels', 'deliverables'].includes(k) ? JSON.stringify(v) : v,
     );
-    const r = await this.db
+    const r = await tx
       .query(
         `UPDATE campaigns SET ${entries.map(([k], i) => `${columns[k]}=$${i + 1}`).join(',')},updated_at=now() WHERE id=$${values.length + 1} AND brand_id=$${values.length + 2} RETURNING id`,
         [...values, id, brandId],
@@ -358,6 +371,8 @@ export class BusinessService {
         throw e;
       });
     if (!r.rowCount) throw new NotFoundException();
+    await tx.query('COMMIT');
+    } catch (error) { await tx.query('ROLLBACK'); throw error; } finally {tx.release();}
     return this.campaigns(brandId, id);
   }
   async creatorRequests(userId: string) {
@@ -403,7 +418,7 @@ export class BusinessService {
     try {
       await c.query('BEGIN');
       const r = await c.query(
-        `UPDATE collaborations co SET decision=$1,status=$2,note=$3,accepted_at=CASE WHEN $1='accepted' THEN now() END,updated_at=now() FROM campaigns ca WHERE co.id=$4 AND co.influencer_id=$5 AND co.decision='new' AND ca.id=co.campaign_id AND ca.status='active' AND ca.end_date>=current_date RETURNING co.*`,
+        `UPDATE collaborations co SET decision=$1,status=$2,note=$3,accepted_at=CASE WHEN $1='accepted' THEN now() END,updated_at=now() FROM campaigns ca WHERE co.id=$4 AND co.influencer_id=$5 AND co.decision='new' AND co.status='invited' AND ca.id=co.campaign_id AND ca.status='active' AND ca.end_date>=current_date RETURNING co.*`,
         [decision, decision === 'accepted' ? 'in_progress' : 'cancelled', note, id, userId],
       );
       if (!r.rowCount) throw new ConflictException('Cererea nu mai este disponibilă.');

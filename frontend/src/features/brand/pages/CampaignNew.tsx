@@ -22,7 +22,7 @@ import { platformLabel } from './_shared';
 
 const channelOpts: Platform[] = ['instagram', 'tiktok', 'youtube', 'facebook'];
 
-export default function CampaignNew() {
+export default function CampaignNew({draft, onSaved}: {draft?: BrandCampaign; onSaved?: (campaign: BrandCampaign) => void} = {}) {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const initialCreatorId = params.get('creator');
@@ -30,35 +30,36 @@ export default function CampaignNew() {
   const prodRes = useResource<BrandProduct[]>(brandApi.getProducts, []);
   const infRes = useResource<BrandInfluencer[]>(brandApi.getInfluencers, []);
 
-  const [name, setName] = useState('');
-  const [productId, setProductId] = useState(params.get('product') || '');
-  const [objective, setObjective] = useState<BrandCampaign['objective']>('Lansare produs');
-  const [type, setType] = useState<BrandCampaign['type']>('hybrid');
-  const [budget, setBudget] = useState('10000');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [name, setName] = useState(draft?.name ?? (''));
+  const [productId, setProductId] = useState(draft?.productId ?? (params.get('product') || ''));
+  const [objective, setObjective] = useState<BrandCampaign['objective']>(draft?.objective ?? ('Lansare produs'));
+  const [type, setType] = useState<BrandCampaign['type']>(draft?.type ?? ('hybrid'));
+  const [budget, setBudget] = useState(draft ? String(draft?.budget) : '10000');
+  const [startDate, setStartDate] = useState(draft?.startDate ?? (new Date().toISOString().slice(0, 10)));
   const [endDate, setEndDate] = useState(
-    new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+    draft?.endDate ?? new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
   );
-  const [channels, setChannels] = useState<string[]>(['Instagram', 'TikTok']);
-  const [brief, setBrief] = useState('');
-  const [targetAudience, setTargetAudience] = useState('Femei și bărbați 24–40 ani, urban România');
+  const [channels, setChannels] = useState<string[]>(draft?.channels.map(p => platformLabel[p]) ?? ['Instagram', 'TikTok']);
+  const [brief, setBrief] = useState(draft?.brief ?? (''));
+  const [targetAudience, setTargetAudience] = useState(draft?.targetAudience ?? 'Femei și bărbați 24–40 ani, urban România');
   const [deliverablesText, setDeliverablesText] = useState(
+    draft?.deliverables.join('\n') ??
     '2 × Reels 9:16\n3 × Story cu link produs\n2 × Reclame AI cu licență',
   );
   const [selectedCreatorIds, setSelectedCreatorIds] = useState<string[]>(
-    initialCreatorId ? [initialCreatorId] : [],
+    draft?.creators.map(c => c.id) ?? (initialCreatorId ? [initialCreatorId] : []),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const requestKey = useRef(crypto.randomUUID());
-  const [language, setLanguage] = useState('ro');
-  const [durationSeconds, setDurationSeconds] = useState(15);
-  const [aspectRatio, setAspectRatio] = useState('9:16');
-  const [tone, setTone] = useState('');
-  const [visualStyle, setVisualStyle] = useState('Realistic UGC');
-  const [callToAction, setCallToAction] = useState('');
-  const [requirements, setRequirements] = useState('');
-  const [restrictions, setRestrictions] = useState('');
+  const [language, setLanguage] = useState(draft?.language ?? ('ro'));
+  const [durationSeconds, setDurationSeconds] = useState(draft?.durationSeconds ?? (15));
+  const [aspectRatio, setAspectRatio] = useState(draft?.aspectRatio ?? ('9:16'));
+  const [tone, setTone] = useState(draft?.tone ?? (''));
+  const [visualStyle, setVisualStyle] = useState(draft?.visualStyle ?? ('Realistic UGC'));
+  const [callToAction, setCallToAction] = useState(draft?.callToAction ?? (''));
+  const [requirements, setRequirements] = useState(draft?.requirements ?? (''));
+  const [restrictions, setRestrictions] = useState(draft?.restrictions ?? (''));
   useEffect(() => {
     if (!productId && prodRes.data.length) setProductId(prodRes.data[0].id);
   }, [prodRes.data, productId]);
@@ -99,7 +100,8 @@ export default function CampaignNew() {
 
     setSaving(true);
     try {
-      const created = await brandApi.createCampaign(
+      const saveCampaign = draft ? (input: Parameters<typeof brandApi.createCampaign>[0], _key: string) => brandApi.editDraft(draft.id, input) : brandApi.createCampaign;
+      const created = await saveCampaign(
         {
           name: name.trim(),
           productId,
@@ -135,7 +137,7 @@ export default function CampaignNew() {
           ? `Campania „${created.name}” a fost lansată!`
           : `Draft-ul „${created.name}” a fost salvat.`,
       );
-      nav(`/brand/campaigns/${created.id}`);
+      if (onSaved) onSaved(created); else nav(`/brand/campaigns/${created.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Campania nu a putut fi salvată.');
     } finally {
@@ -334,7 +336,7 @@ export default function CampaignNew() {
                     key={c.id}
                     type="button"
                     aria-pressed={picked}
-                    onClick={() => toggleCreator(c.id)}
+                    disabled={!!draft} onClick={() => toggleCreator(c.id)}
                     className={`flex min-h-14 items-center justify-between gap-3 rounded-control border p-3 text-left transition-ui ${picked ? 'border-on-light bg-primary-light' : 'border-border-light hover:bg-surface-secondary'}`}
                   >
                     <div className="min-w-0">

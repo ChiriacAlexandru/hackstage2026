@@ -102,13 +102,13 @@ export class ProfileController {
     const {name,industry,website,contactName,avatar,...details}=input;
     const result=await this.db.query(`
       WITH updated AS (
-        UPDATE brand_profiles SET company_name=$2,industry=$3,website=$4,contact_name=$5
+        UPDATE brand_profiles SET company_name=$2,industry=$3,website=$4,contact_name=$5, description=$9,tone=$10,target_audience=$11,settings=$6
         WHERE user_id=$1 RETURNING user_id
       )
       UPDATE users SET display_name=$2, profile_details=$6,
         avatar_webp=CASE WHEN $7 THEN $8 ELSE avatar_webp END, updated_at=now()
       WHERE id IN (SELECT user_id FROM updated)`,
-      [req.user.id,name,industry,website,contactName,details,avatar!==undefined,await picture(avatar)]);
+      [req.user.id,name,industry,website,contactName,details,avatar!==undefined,await picture(avatar),details.description,details.tone,details.targetAudience]);
     if (!result.rowCount) throw new NotFoundException();
     return {ok:true};
   }

@@ -111,8 +111,8 @@ export function InfluencerCard({
               AI Studio
             </LinkButton>
           ) : (
-            <LinkButton to={`/brand/campaigns/new?creator=${encodeURIComponent(creator.id)}`} size="sm">
-              Invită în campanie
+            <LinkButton to="/brand/campaigns/new" size="sm">
+              Creează campanie
             </LinkButton>
           )}
         </div>

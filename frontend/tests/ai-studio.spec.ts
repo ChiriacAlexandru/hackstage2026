@@ -85,3 +85,22 @@ test('real product/campaign flow, prompt editor, dirty guard, saved versions and
     await page.screenshot({ path: `test-results/prompt-editor-${width}.png`, fullPage: true });
   }
 });
+
+
+test('draft editing preserves persisted campaign fields', async ({page}) => {
+  await page.request.post('/api/auth/login', {data:{email:'ui-brand@example.com',password:'UiPassword123'}});
+  const product = await (await page.request.post('/api/brand/products', {data:{name:'Draft product',category:'tech',price:20}})).json();
+  const response = await page.request.post('/api/brand/campaigns', {headers:{'Idempotency-Key':crypto.randomUUID()},data:{name:'Draft original',productId:product.id,objective:'Awareness',type:'classic',status:'draft',budget:1500,startDate:'2026-01-01',endDate:'2099-12-31',channels:['instagram'],brief:'Original draft brief for the creator.',targetAudience:'Original audience',deliverables:['Original deliverable'],creators:[]}});
+  expect(response.ok()).toBeTruthy();
+  const campaign = await response.json();
+  await page.goto('/brand/campaigns/'+campaign.id);
+  await page.getByRole('button',{name:'Editează draftul'}).click();
+  await expect(page.getByLabel('Nume campanie')).toHaveValue('Draft original');
+  await page.getByLabel('Nume campanie').fill('Draft updated');
+  await page.getByRole('button',{name:/Salveaz.*draft/i}).click();
+  await expect(page.getByRole('heading',{name:'Draft updated',exact:true})).toBeVisible();
+  const saved = await (await page.request.get('/api/brand/campaigns/'+campaign.id)).json();
+  expect(saved.targetAudience).toBe('Original audience');
+  expect(saved.deliverables).toEqual(['Original deliverable']);
+  expect(saved.productId).toBe(product.id);
+});

@@ -1,3 +1,4 @@
+import LicenseList from '@/shared/pages/LicenseList';
 import { useState } from 'react';
 import { Ban, FileSignature, Globe2, Image as ImageIcon, Megaphone, Mic, CalendarRange } from 'lucide-react';
 import { fmtDate, fmtMoney } from '@/config/app';
@@ -9,7 +10,7 @@ import type { License } from '../api/types';
 type Tab = 'active' | 'pending_consent' | 'ended';
 const st: Record<License['status'], [Status, string]> = { active: ['success', 'Activă'], pending_consent: ['warning', 'Așteaptă acordul tău'], expired: ['pending', 'Expirată'], revoked: ['error', 'Revocată'] };
 
-export default function Licenses() {
+function AiLicenses() {
   const r = useResource<License[]>(creatorApi.getLicenses, []);
   const [tab, setTab] = useState<Tab>('active');
   const [consentFor, setConsentFor] = useState<License>();
@@ -102,3 +103,5 @@ function LicenseTerms({ l }: { l: License }) {
     </dl>
   );
 }
+
+export default function Licenses() { return <><AiLicenses /><LicenseList brand={false} /></>; }

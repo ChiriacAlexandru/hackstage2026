@@ -1,132 +1,81 @@
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, MessageSquare, Pause, Play, Wand2 } from 'lucide-react';
+import CampaignNew from './CampaignNew';
+
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { fmtDate, fmtMoney, fmtNum } from '@/config/app';
+import { fmtDate, fmtMoney } from '@/config/app';
 import { useResource } from '@/shared/hooks/useResource';
-import { Avatar, Badge, Button, Card, CardHeader, EmptyState, LinkButton, PageHeader, ResourceView, Stat } from '@/shared/components';
+import { Badge, Button, Card, CardHeader, LinkButton, PageHeader, ResourceView } from '@/shared/components';
 import { brandApi } from '../api/client';
 import type { BrandCampaign, CampaignStatus } from '../api/types';
 import { platformLabel } from './_shared';
 
-const statusMeta: Record<CampaignStatus, { label: string; tone: 'success' | 'warning' | 'neutral' | 'ai' }> = {
-  active: { label: 'Activă', tone: 'success' },
-  draft: { label: 'Draft', tone: 'neutral' },
-  paused: { label: 'În pauză', tone: 'warning' },
-  completed: { label: 'Finalizată', tone: 'ai' },
+const labels: Record<CampaignStatus, string> = {
+  draft: 'Draft', active: 'Activă', paused: 'În pauză', completed: 'Finalizată',
 };
 
 export default function CampaignDetail() {
   const { id = '' } = useParams();
-  const r = useResource<BrandCampaign | null>(() => brandApi.getCampaign(id), null);
-  const c = r.data;
+  return <BrandCampaignView key={id} id={id} />;
+}
 
-  const toggleStatus = async () => {
-    if (!c) return;
-    const next: CampaignStatus = c.status === 'active' ? 'paused' : 'active';
-    await brandApi.updateCampaignStatus(c.id, next);
-    r.setData({ ...c, status: next });
-    toast.success(next === 'active' ? 'Campania a fost activată.' : 'Campania a fost pusă pe pauză.');
-  };
+function BrandCampaignView({ id }: { id: string }) {
+  const resource = useResource<BrandCampaign | null>(() => brandApi.getCampaign(id), null, { liveOnly: true });
+  const campaign = resource.data;
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest' }).format(new Date());
+  let invitationBlocked = '';
+  if (campaign?.type === 'ai_ads') invitationBlocked = 'Alege o campanie clasică sau hibridă pentru a invita creatori.';
+  else if (campaign?.status === 'draft') invitationBlocked = 'Activează draftul ca să poți invita un creator.';
+  else if (campaign?.status === 'paused') invitationBlocked = 'Reactivează campania ca să poți invita un creator.';
+  else if (campaign?.status === 'completed') invitationBlocked = 'Campania este finalizată.';
+  else if (campaign && campaign.endDate < today) invitationBlocked = 'Perioada campaniei a expirat.';
+  const [saving, setSaving] = useState(false);
 
-  return (
-    <>
-      <PageHeader
-        title={c ? c.name : 'Detalii campanie'}
-        description={c ? `${c.productName} · ${fmtDate(c.startDate)} – ${fmtDate(c.endDate)}` : 'Încărcăm datele campaniei.'}
-        actions={
-          <>
-            <LinkButton to="/brand/campaigns" tone="dark" variant="secondary" icon={<ArrowLeft size={18} aria-hidden />}>Campanii</LinkButton>
-            {c && (
-              <>
-                <Button tone="dark" variant="secondary" icon={c.status === 'active' ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />} onClick={toggleStatus}>
-                  {c.status === 'active' ? 'Pune pe pauză' : 'Activează'}
-                </Button>
-                <LinkButton to={`/brand/ai-studio?campaign=${c.id}`} tone="dark" icon={<Wand2 size={18} aria-hidden />}>Generează reclamă AI</LinkButton>
-              </>
-            )}
-          </>
-        }
-      />
 
-      <ResourceView {...r}>
-        {!c ? (
-          <EmptyState
-            title="Campania nu a fost găsită"
-            description="Verifică adresa sau revino la lista de campanii."
-            action={<LinkButton to="/brand/campaigns">Vezi toate campaniile</LinkButton>}
-          />
-        ) : (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label="Buget utilizat" value={fmtMoney(c.spent)} hint={`din ${fmtMoney(c.budget)}`} />
-              <Stat label="Afișări" value={fmtNum(c.metrics.impressions)} hint={`CTR ${c.metrics.ctr}%`} />
-              <Stat label="Click-uri" value={fmtNum(c.metrics.clicks)} />
-              <Stat label="Conversii atribuite" value={fmtNum(c.metrics.conversions)} />
-            </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-              <Card className="space-y-4 lg:col-span-2">
-                <CardHeader
-                  title="Brief și livrabile"
-                  action={<Badge status={statusMeta[c.status].tone} icon={false}>{statusMeta[c.status].label}</Badge>}
-                />
-                <p className="text-body">{c.brief}</p>
-                <dl className="grid gap-3 rounded-control bg-surface-secondary p-4 sm:grid-cols-2">
-                  <div><dt className="text-caption text-muted-light">Obiectiv</dt><dd className="font-semibold">{c.objective}</dd></div>
-                  <div><dt className="text-caption text-muted-light">Public țintă</dt><dd className="font-semibold">{c.targetAudience}</dd></div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-caption text-muted-light">Canale</dt>
-                    <dd className="mt-1 flex flex-wrap gap-1.5">{c.channels.map((ch) => <Badge key={ch} status="neutral" icon={false}>{platformLabel[ch]}</Badge>)}</dd>
-                  </div>
-                </dl>
-                <div>
-                  <h3 className="mb-2 font-semibold">Livrabile planificate</h3>
-                  <ul className="space-y-1.5 text-body text-muted-light">
-                    {c.deliverables.map((d) => <li key={d}>• {d}</li>)}
-                  </ul>
-                </div>
-              </Card>
 
-              <Card>
-                <CardHeader title="Creatori în campanie" description={`${c.creators.length} creatori asociați`} />
-                {c.creators.length === 0 ? (
-                  <p className="text-muted-light">Nu ai adăugat încă creatori.</p>
-                ) : (
-                  <ul className="divide-y divide-border-light">
-                    {c.creators.map((cr) => {
-                      const cleanHandle = cr.handle.replace(/^@/, '');
-                      return (
-                        <li key={cr.id} className="flex items-center gap-3 py-3">
-                          <Avatar name={cr.name} size={40} />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-semibold">
-                              <Link to={`/@${cleanHandle}`} className="hover:underline underline-offset-4">
-                                {cr.name}
-                              </Link>
-                            </p>
-                            <p className="truncate text-caption text-muted-light">{cr.role} · {fmtMoney(cr.fee)}</p>
-                          </div>
-                          <LinkButton
-                            to={`/brand/messages?creator=${encodeURIComponent(cleanHandle)}`}
-                            variant="ghost"
-                            size="sm"
-                            icon={<MessageSquare size={14} aria-hidden />}
-                          >
-                            Mesaj
-                          </LinkButton>
-                          <Badge status={cr.status === 'delivered' ? 'success' : cr.status === 'confirmed' ? 'ai' : 'warning'} icon={false}>
-                            {cr.status === 'delivered' ? 'Livrat' : cr.status === 'confirmed' ? 'Confirmat' : 'În așteptare'}
-                          </Badge>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </Card>
-            </div>
-          </div>
-        )}
-      </ResourceView>
-    </>
-  );
+  const [editing, setEditing] = useState(false);
+  if (editing && campaign?.status === 'draft') return <CampaignNew draft={campaign} onSaved={record => {resource.setData(record);setEditing(false);}} />;
+
+  async function changeStatus(status: CampaignStatus) {
+    if (!campaign) return;
+    if (status === 'completed' && !window.confirm('Finalizezi campania? Nu o vei putea reactiva.')) return;
+    setSaving(true);
+    try {
+      resource.setData(await brandApi.updateCampaignStatus(campaign.id, status));
+      toast.success('Starea campaniei a fost actualizată.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Starea campaniei nu a putut fi actualizată.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <>
+    <PageHeader demo={false} title={campaign?.name ?? 'Detalii campanie'} description={campaign?.productName}
+      actions={<LinkButton to="/brand/campaigns" tone="dark" variant="secondary">Înapoi la campanii</LinkButton>} />
+    <ResourceView {...resource}>
+      {campaign && <Card className="space-y-4">
+        <CardHeader title="Brief și livrabile" action={<Badge status="neutral" icon={false}>{labels[campaign.status]}</Badge>} />
+        <p className="whitespace-pre-wrap">{campaign.brief}</p>
+        <dl className="grid gap-3 rounded-control bg-surface-secondary p-4 sm:grid-cols-2">
+          <div><dt>Tip campanie</dt><dd>{{ classic: 'Colaborări clasice', hybrid: 'Hibrid', ai_ads: 'Reclame AI' }[campaign.type]}</dd></div>
+          <div><dt>Obiectiv</dt><dd className="font-semibold">{campaign.objective}</dd></div>
+          <div><dt>Buget planificat</dt><dd className="font-semibold">{fmtMoney(campaign.budget)}</dd></div>
+          <div><dt>Perioadă</dt><dd>{fmtDate(campaign.startDate)} – {fmtDate(campaign.endDate)}</dd></div>
+          <div><dt>Canale</dt><dd>{campaign.channels.map((channel) => platformLabel[channel]).join(', ')}</dd></div>
+          {campaign.targetAudience && <div><dt>Public țintă</dt><dd>{campaign.targetAudience}</dd></div>}
+        </dl>
+        {campaign.deliverables.length > 0 && <ul className="list-disc ps-5">{campaign.deliverables.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+        {invitationBlocked && <p className="text-sm text-muted-light">{invitationBlocked}</p>}
+        <div className="flex flex-wrap gap-3">
+          {!invitationBlocked && <LinkButton to={'/brand/collaborations?campaign=' + campaign.id}>Invită creator</LinkButton>}
+          {campaign.status === 'draft' && <Button disabled={saving} variant="secondary" onClick={() => setEditing(true)}>Editează draftul</Button>}
+          {(campaign.status === 'draft' || campaign.status === 'paused') && <Button disabled={saving} onClick={() => changeStatus('active')}>Activează</Button>}
+          {campaign.status === 'active' && <Button disabled={saving} onClick={() => changeStatus('paused')}>Pune pe pauză</Button>}
+          {(campaign.status === 'paused' || campaign.status === 'active') && <Button disabled={saving} variant="secondary" onClick={() => changeStatus('completed')}>Finalizează</Button>}
+        </div>
+      </Card>}
+    </ResourceView>
+  </>;
 }

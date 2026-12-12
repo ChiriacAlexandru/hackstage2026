@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, PlusCircle } from 'lucide-react';
-import { fmtDate, fmtMoney, fmtNum } from '@/config/app';
+import { fmtDate, fmtMoney } from '@/config/app';
 import { useResource } from '@/shared/hooks/useResource';
 import { Badge, Card, EmptyState, LinkButton, PageHeader, ResourceView, Tabs } from '@/shared/components';
 import { brandApi } from '../api/client';
@@ -17,16 +17,16 @@ const statusMeta: Record<CampaignStatus, { label: string; tone: 'success' | 'war
 const typeLabel = { ai_ads: 'Reclame AI', classic: 'Colaborări clasice', hybrid: 'Hibrid (AI + Clasic)' };
 
 export default function Campaigns() {
-  const r = useResource<BrandCampaign[]>(brandApi.getCampaigns, []);
+  const r = useResource<BrandCampaign[]>(brandApi.getCampaigns, [], { liveOnly: true });
   const [tab, setTab] = useState<'all' | CampaignStatus>('all');
 
   const items = tab === 'all' ? r.data : r.data.filter((c) => c.status === tab);
 
   return (
     <>
-      <PageHeader
+      <PageHeader demo={false}
         title="Campanii publicitare"
-        description="Urmărește statusul, bugetul, creatorii și rezultatele campaniilor tale."
+        description="Urmărește starea, bugetul și perioada campaniilor tale."
         actions={<LinkButton to="/brand/campaigns/new" tone="dark" icon={<PlusCircle size={18} aria-hidden />}>Creare campanie</LinkButton>}
       />
 
@@ -49,13 +49,12 @@ export default function Campaigns() {
         {items.length === 0 ? (
           <EmptyState
             title="Nicio campanie în această categorie"
-            description="Creează o campanie nouă pentru a invita influenceri sau a genera reclame AI."
+            description="Creează o campanie nouă."
             action={<LinkButton to="/brand/campaigns/new">Creează campanie</LinkButton>}
           />
         ) : (
           <div className="grid gap-6 lg:grid-cols-2">
             {items.map((c) => {
-              const pct = c.budget > 0 ? Math.min(100, Math.round((c.spent / c.budget) * 100)) : 0;
               const st = statusMeta[c.status];
               return (
                 <Card key={c.id} className="flex flex-col gap-4">
@@ -69,20 +68,9 @@ export default function Campaigns() {
 
                   <p className="line-clamp-2 text-body text-muted-light">{c.brief}</p>
 
-                  <div>
-                    <div className="flex justify-between text-caption">
-                      <span className="font-semibold">Buget utilizat: {fmtMoney(c.spent)} / {fmtMoney(c.budget)}</span>
-                      <span className="text-muted-light">{pct}%</span>
-                    </div>
-                    <div className="mt-1.5 h-2 rounded-pill bg-surface-secondary" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progres buget">
-                      <div className="h-full rounded-pill bg-primary" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-
-                  <dl className="grid grid-cols-3 gap-2 rounded-control bg-surface-secondary p-3 text-center">
-                    <div><dt className="text-caption text-muted-light">Perioadă</dt><dd className="text-caption font-semibold">{fmtDate(c.startDate)}</dd></div>
-                    <div><dt className="text-caption text-muted-light">Creatori</dt><dd className="font-bold">{c.creators.length}</dd></div>
-                    <div><dt className="text-caption text-muted-light">Afișări</dt><dd className="font-bold">{fmtNum(c.metrics.impressions)}</dd></div>
+                  <dl className="grid gap-2 rounded-control bg-surface-secondary p-3 sm:grid-cols-2">
+                    <div><dt className="text-caption text-muted-light">Perioadă</dt><dd className="font-semibold">{fmtDate(c.startDate)} – {fmtDate(c.endDate)}</dd></div>
+                    <div><dt className="text-caption text-muted-light">Buget planificat</dt><dd className="font-semibold">{fmtMoney(c.budget)}</dd></div>
                   </dl>
 
                   <div className="mt-auto flex items-center justify-between border-t border-border-light pt-3">
