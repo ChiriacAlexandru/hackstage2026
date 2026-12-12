@@ -172,7 +172,7 @@ export class ScriptGenerationService implements OnModuleInit, OnModuleDestroy {
     try {
       // Repair the commit/enqueue gap after a crash without replaying existing provider jobs.
       const missing = await this.db.query(
-        `SELECT c.id,c.brand_id,c.product_id FROM campaigns c LEFT JOIN ai_advertisement_scripts s ON s.campaign_id=c.id AND s.collaboration_id IS NULL WHERE c.status='active' AND c.type<>'classic' AND s.id IS NULL ORDER BY c.created_at LIMIT 5`,
+        `SELECT c.id,c.brand_id,c.product_id FROM campaigns c LEFT JOIN ai_advertisement_scripts s ON s.campaign_id=c.id AND s.collaboration_id IS NULL WHERE c.status='active' AND c.type<>'classic' AND c.auto_generate_script AND s.id IS NULL ORDER BY c.created_at LIMIT 5`,
       );
       for (const c of missing.rows)
         await this.enqueue(

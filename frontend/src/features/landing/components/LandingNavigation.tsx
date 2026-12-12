@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { Logo } from '@/shared/components/Logo';
 import { useSession } from '@/core/session';
+import { accountHome } from '@/config/app';
 import { SCENES } from '../config/scenes';
 import { exp } from '../experience/state';
 import { scrollToElement, scrollToProgress, subscribe } from '../experience/clock';
@@ -43,7 +44,8 @@ export function LandingNavigation({ rootRef, footerRef, cinematic }: Props) {
   }, [cinematic, rootRef]);
 
   const authed = session.role !== 'guest';
-  const dash = session.role === 'brand' ? '/brand/dashboard' : '/creator/dashboard';
+  const destination = session.role === 'guest' ? '/login' : accountHome(session.role);
+  const accountLabel = session.role === 'brand' ? 'Creează videoclip' : 'Panoul meu';
   return (
     <>
       <header className="lp-nav">
@@ -59,7 +61,7 @@ export function LandingNavigation({ rootRef, footerRef, cinematic }: Props) {
               </button>
             )}
             {authed ? (
-              <Link to={dash} className="lp-pill lp-nav__signin">Panoul meu</Link>
+              <Link to={destination} className="lp-pill lp-nav__signin">{accountLabel}</Link>
             ) : (
               <>
                 <Link to="/login" className="lp-link lp-nav__signin">Autentificare</Link>
@@ -76,7 +78,7 @@ export function LandingNavigation({ rootRef, footerRef, cinematic }: Props) {
         {open && (
           <div id="lp-menu" className="lp-menu">
             {LINKS.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
-            {authed ? <Link to={dash}>Panoul meu</Link> : <><Link to="/login">Autentificare</Link><Link to="/register">Începe acum</Link></>}
+            {authed ? <Link to={destination}>{accountLabel}</Link> : <><Link to="/login">Autentificare</Link><Link to="/register">Începe acum</Link></>}
             {cinematic && <button type="button" onClick={() => { setOpen(false); footerRef.current && scrollToElement(footerRef.current); }}>Sari experiența</button>}
           </div>
         )}

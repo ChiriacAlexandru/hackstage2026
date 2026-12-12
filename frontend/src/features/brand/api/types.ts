@@ -53,6 +53,8 @@ export interface BrandInfluencer {
   audienceSummary: string;
   toneSummary: string;
   blockedCategories: string[];
+  avatar?: string | null;
+  aiLicensingRate?: number | null;
 }
 
 export interface BrandProduct {
@@ -103,6 +105,8 @@ export interface BrandCampaign {
     role: 'Licență AI' | 'Colaborare clasică';
     status: 'confirmed' | 'pending' | 'delivered';
     fee: number;
+    decision?: 'new' | 'accepted' | 'declined';
+    consentStatus?: string | null;
   }>;
   metrics: {
     impressions: number;
@@ -111,6 +115,15 @@ export interface BrandCampaign {
     conversions: number;
   };
 }
+
+export type CampaignCreate = Omit<BrandCampaign, 'id' | 'spent' | 'metrics'> & {
+  autoGenerateScript?: boolean;
+};
+
+export type CampaignCreativeBrief = Pick<BrandCampaign,
+  'brief' | 'targetAudience' | 'channels' | 'language' | 'durationSeconds' | 'aspectRatio' |
+  'tone' | 'visualStyle' | 'callToAction' | 'requirements'
+>;
 
 export type CampaignRecord = Pick<BrandCampaign,
   'id' | 'name' | 'productName' | 'objective' | 'type' | 'status' | 'budget' |

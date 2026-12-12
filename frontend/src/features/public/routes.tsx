@@ -1,6 +1,8 @@
 import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, useParams, type RouteObject } from 'react-router-dom';
+import { BRAND_STUDIO_PATH } from '@/config/app';
+import { useSession } from '@/core/session';
 import { AuthLayout, PublicLayout } from './shared/components/layout';
 const LandingPage = lazy(() => import('../landing/LandingPage'));
 
@@ -38,10 +40,17 @@ function PageFallback() {
 
 const withSuspense = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{el}</Suspense>;
 
+function Home() {
+  const { session, loading } = useSession();
+  if (loading) return <PageFallback />;
+  if (session.role === 'brand') return <Navigate to={BRAND_STUDIO_PATH} replace />;
+  return withSuspense(<LandingPage />);
+}
+
 /** Rutele modulului Public & Auth (Marketplace). */
 export const publicRoutes: RouteObject[] = [
   // Cinematic landing ("The Creator Universe") has its own navigation + footer, so it sits outside PublicLayout.
-  { path: '/', element: withSuspense(<LandingPage />) },
+  { path: '/', element: <Home /> },
   {
     element: <PublicLayout />,
     children: [

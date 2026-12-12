@@ -31,6 +31,8 @@ async function migrate() {
    ['credits', '006-credits.sql', "SELECT to_regclass('credit_wallets') IS NOT NULL AS applied"],
    ['billing', '007-billing.sql', "SELECT to_regclass('billing_documents') IS NOT NULL AS applied"],
    ['ai-video', 'migrations/022_ai_video.sql', 'SELECT false AS applied'],
+   ['video-review', 'migrations/024_video_review.sql', 'SELECT false AS applied'],
+   ['guided-ad-creation', 'migrations/023_guided_ad_creation.sql', 'SELECT false AS applied'],
   ];
   for (const [name, file, probe] of plan) {
    activeMigration = name;

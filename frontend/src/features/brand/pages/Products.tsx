@@ -1,3 +1,4 @@
+import { readProductImage } from '../ai-studio/product-image';
 import { PromptEditor } from '../ai-studio/PromptEditor';
 import { studioApi, statusLabel, type ScriptSummary } from '../ai-studio/api';
 import { useEffect, useState } from 'react';
@@ -303,13 +304,16 @@ export default function Products() {
               value={editing.price}
               onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) })}
             />
-            <TextField
-              className="sm:col-span-2"
-              label="Imagine produs (URL, opțional)"
-              type="url"
-              value={editing.imageUrl || ''}
-              onChange={(e) => setEditing({ ...editing, imageUrl: e.target.value })}
-            />
+            <label className="sm:col-span-2 grid gap-2">
+              Imagine produs (opțional)
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void readProductImage(file)
+                  .then((imageUrl) => setEditing((current) => current && { ...current, imageUrl }))
+                  .catch((error: Error) => setErr(error.message));
+              }} />
+              {editing.imageUrl && <img className="max-h-24 object-contain" src={editing.imageUrl} alt="Imagine produs" />}
+            </label>
             <TextField
               label="SKU"
               value={editing.sku}

@@ -24,6 +24,9 @@ test('real PostgreSQL HTTP authentication lifecycle', {skip:!process.env.TEST_DA
  await scoped.query(await readFile('src/005-messages.sql','utf8'));
  await scoped.query(await readFile('src/006-credits.sql','utf8'));
  await scoped.query(await readFile('src/007-billing.sql','utf8'));
+ await scoped.query(await readFile('src/migrations/022_ai_video.sql','utf8'));
+ await scoped.query(await readFile('src/migrations/023_guided_ad_creation.sql','utf8'));
+ await scoped.query(await readFile('src/migrations/024_video_review.sql','utf8'));
 
  const child=spawn(process.execPath,['dist/main.js'],{env:{...process.env,DATABASE_URL:url.toString(),PORT:'3001',FRONTEND_URL:'http://localhost:5173',EMAIL_TRANSPORT:'file',NODE_ENV:'test'},stdio:'pipe'});
  let logs='';child.stdout.on('data',d=>logs+=d);child.stderr.on('data',d=>logs+=d);

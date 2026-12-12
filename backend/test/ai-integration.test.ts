@@ -48,6 +48,8 @@ test(
       'src/006-credits.sql',
       'src/007-billing.sql',
       'src/migrations/022_ai_video.sql',
+      'src/migrations/023_guided_ad_creation.sql',
+    'src/migrations/024_video_review.sql',
 
     ])
       await db.query(await readFile(file, 'utf8'));
@@ -72,6 +74,11 @@ test(
     };
     let videoEnabled = false;
     const stages: string[] = [];
+    const observedStages: string[] = [];
+    async function observeStage() {
+      const { rows } = await db.query('SELECT stage FROM ai_video_jobs WHERE lease_token IS NOT NULL');
+      observedStages.push(rows[0]?.stage);
+    }
     const imageBytes = Buffer.from('mock creator portrait');
     const mp4 = Buffer.from('mock video bytes');
     const falRequestId = randomUUID();
@@ -82,11 +89,13 @@ test(
       .useValue(provider)
       .overrideProvider(MistralSpeechProvider)
       .useValue({
+        hasVoice: (id: string) => id === creator2.id,
         requireVoice: () => undefined,
         synthesize: async (id: string, input: string) => {
           assert.equal(id, creator.id);
           assert.ok(input.trim());
           stages.push('speech');
+          await observeStage();
           return { audioBase64: 'mock-audio' };
         },
       })
@@ -99,17 +108,21 @@ test(
         editImage: async (portrait: Buffer) => {
           assert.deepEqual(portrait, imageBytes);
           stages.push('image');
+          await observeStage();
           return 'mock-image';
         },
         submit: async (image: string, audio: string) => {
           assert.equal(image, 'mock-image');
           assert.equal(audio, 'mock-audio');
           stages.push('submit');
+          await observeStage();
           return falRequestId;
         },
-        result: async (id: string) => {
+        result: async (id: string, onFinalizing: () => Promise<void>) => {
           assert.equal(id, falRequestId);
           stages.push('result');
+          await onFinalizing();
+          await observeStage();
           return mp4;
         },
       })
@@ -554,13 +567,16 @@ test(
           const submitted = await request(brand, videoPath, videoInput);
           assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
           assert.equal(submitted.body.status, 'PENDING');
+          assert.equal(submitted.body.stage, 'QUEUED');
           assert.equal((await request(brand, videoPath, videoInput)).body.id, submitted.body.id);
           await videoWorker.tick();
           await db.query('UPDATE ai_video_jobs SET next_check_at=now() WHERE id=$1', [submitted.body.id]);
           await videoWorker.tick();
           const dashboard = await request(brand, '/ai-studio/videos');
           assert.equal(dashboard.body[0].status, 'READY', JSON.stringify(dashboard.body));
+          assert.equal(dashboard.body[0].stage, 'COMPLETE');
           assert.deepEqual(stages, ['speech', 'image', 'submit', 'result']);
+          assert.deepEqual(observedStages, ['VOICE', 'IMAGE', 'VIDEO', 'FINALIZING']);
           assert.deepEqual((await request(other, '/ai-studio/videos')).body, []);
           const fileUrl = base + '/api/ai-studio/videos/' + submitted.body.id + '/file';
           assert.equal((await fetch(fileUrl, { headers: { Cookie: other.cookie } })).status, 404);
@@ -568,6 +584,11 @@ test(
           assert.equal(file.status, 206);
           assert.equal(file.headers.get('content-range'), `bytes 0-3/${mp4.length}`);
           assert.deepEqual(Buffer.from(await file.arrayBuffer()), mp4.subarray(0, 4));
+          assert.equal((await fetch(fileUrl + '?download=1', { headers: { Cookie: brand.cookie } })).status, 403);
+          assert.equal((await request(creator, '/ai-studio/video-reviews/' + submitted.body.id + '/approved', {})).status, 201);
+          const download = await fetch(fileUrl + '?download=1', { headers: { Cookie: brand.cookie } });
+          assert.equal(download.headers.get('content-disposition'), 'attachment; filename="reclama.mp4"');
+          assert.deepEqual(Buffer.from(await download.arrayBuffer()), mp4);
           videoEnabled = false;
           await request(
             brand,
@@ -811,6 +832,77 @@ test(
           assert.equal(calls, before);
         },
       );
+      await t.test('guided campaign invites once and requests approval for the exact version', async () => {
+        await db.query('UPDATE users SET avatar_webp=$2 WHERE id=$1', [creator2.id, imageBytes]);
+        await db.query('UPDATE creator_profiles SET published=true WHERE user_id=$1', [creator2.id]);
+        const service = await request(creator2, '/creator/services/ai-rate', {
+          id: 'ai-rate', name: 'Image and voice', description: 'Advertising license',
+          price: 250, type: 'ai_license', active: true, unit: 'per ad',
+        }, 'PUT');
+        assert.equal(service.status, 200);
+        const created = await request(brand, '/brand/campaigns', {
+          ...campaignData(product.id), name: 'Guided campaign', status: 'draft', creators: [], autoGenerateScript: false,
+        }, 'POST', randomUUID());
+        assert.equal(created.status, 201);
+        const guidedId = created.body.id;
+        assert.equal(created.body.autoGenerateScript, false);
+
+        const matchingPath = `/brand/influencers?productId=${product.id}&campaignId=${guidedId}`;
+        assert.equal((await request(other, matchingPath)).status, 404);
+        const match = (await request(brand, matchingPath)).body.find((c: any) => c.id === creator2.id);
+        assert.ok(match.avatar.startsWith('data:image/webp;base64,'));
+        assert.equal(match.aiLicensingAvailable, true);
+        assert.equal(match.aiLicensingRate, 250);
+        assert.equal(match.matchReasons.length, 2);
+
+        const generated = await request(brand, '/ai-studio/scripts/generate', {
+          campaignId: guidedId, productId: product.id,
+        }, 'POST', randomUUID());
+        assert.equal(generated.status, 201);
+        await worker.tick();
+        const guidedScript = generated.body.id;
+        const invitePath = `/brand/campaigns/${guidedId}/ai-invitations`;
+        const inviteInput = { influencerId: creator2.id };
+        assert.equal((await request(other, invitePath, inviteInput)).status, 404);
+        const invited = await Promise.all([request(brand, invitePath, inviteInput), request(brand, invitePath, inviteInput)]);
+        assert.equal(invited[0].status, 201, JSON.stringify(invited[0].body));
+        const { collaborationId } = invited[0].body;
+        assert.equal(invited[1].body.collaborationId, collaborationId);
+        const active = (await request(brand, `/brand/campaigns/${guidedId}`)).body;
+        assert.equal(active.status, 'active');
+        assert.equal(active.creators[0].consentStatus, 'awaiting_acceptance');
+        assert.equal(active.creators[0].fee, 250);
+
+        const scriptPath = `/ai-studio/scripts/${guidedScript}`;
+        const approvalPath = `${scriptPath}/request-approval`;
+        const version = { collaborationId, scriptVersion: 1 };
+        assert.equal((await request(brand, `${scriptPath}/generate-video`, version)).status, 403);
+        const pending = await request(brand, approvalPath, version);
+        assert.equal(pending.status, 201);
+        assert.equal(pending.body.reason, 'INFLUENCER_NOT_ACCEPTED');
+        assert.equal(pending.body.approvalRequested, true);
+        assert.equal((await request(brand, approvalPath, version)).body.approvalRequested, true);
+
+        await request(creator2, `/creator/requests/${collaborationId}/respond`, { decision: 'accepted' });
+        const license = (await request(creator2, '/creator/licenses')).body.find((l: any) => l.status === 'pending_consent');
+        const creatorApprovalPath = `/creator/approvals/${guidedScript}:${collaborationId}`;
+        assert.equal((await request(creator2, creatorApprovalPath, { version: 1, decision: 'approve' })).status, 404);
+        await request(creator2, `/creator/licenses/${license.id}/consent`, { image: true, voice: true, terms: true });
+        const eligibilityPath = `${scriptPath}/video-eligibility?collaborationId=${collaborationId}`;
+        assert.equal((await request(brand, eligibilityPath)).body.reason, 'SCRIPT_APPROVAL_PENDING');
+        assert.equal((await request(creator2, creatorApprovalPath, { version: 1, decision: 'reject', reason: 'Revise the opening.' })).status, 201);
+        const rejected = (await request(brand, eligibilityPath)).body;
+        assert.equal(rejected.reason, 'SCRIPT_APPROVAL_REJECTED');
+        assert.equal(rejected.rejectionReason, 'Revise the opening.');
+        assert.equal((await request(brand, `${scriptPath}/generate-video`, version)).status, 403);
+
+        const revised = await request(brand, scriptPath, { expectedVersion: 1, content: { hook: 'A new opening' } }, 'PATCH');
+        assert.equal(revised.body.version, 2);
+        assert.equal((await request(creator2, creatorApprovalPath, { version: 2, decision: 'approve' })).status, 404);
+        assert.equal((await request(brand, approvalPath, { ...version, scriptVersion: 2 })).status, 201);
+        assert.equal((await request(creator2, creatorApprovalPath, { version: 2, decision: 'approve' })).status, 201);
+        assert.equal((await request(brand, eligibilityPath)).body.allowed, true);
+      });
       await t.test('generation endpoints enforce a five-per-minute limit', async () => {
         const key = randomUUID();
         const body = { campaignId: campaign.id, productId: product.id };

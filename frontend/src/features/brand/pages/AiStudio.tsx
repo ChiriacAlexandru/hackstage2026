@@ -1,171 +1,263 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { Film, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { useSession } from '@/core/sessionContext';
 import { useResource } from '@/shared/hooks/useResource';
-import {
-  Button,
-  Card,
-  EmptyState,
-  LinkButton,
-  Notice,
-  PageHeader,
-  ResourceView,
-  SelectField,
-} from '@/shared/components';
+import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
+import { Button, Card, Notice, ResourceView, SelectField } from '@/shared/components';
 import { brandApi } from '../api/client';
 import { PromptEditor } from '../ai-studio/PromptEditor';
-import { studioApi, videoFileUrl } from '../ai-studio/api';
+import { studioApi, videoFileUrl, type AdvertisementScript } from '../ai-studio/api';
 import { AdWizard } from '../ai-studio/AdWizard';
-import type { BrandProduct, BrandCampaign, BrandInfluencer } from '../api/types';
+import { campaignDraftKey, loadDraft, newDraft, useStudioDraft } from '../ai-studio/guided-draft';
+import type { BrandCampaign, BrandProduct } from '../api/types';
+
 export default function AiStudio() {
+  useDocumentTitle('Creează un videoclip');
   const [params] = useSearchParams();
-  const products = useResource<BrandProduct[]>(brandApi.getProducts, []);
-  const creators = useResource<BrandInfluencer[]>(brandApi.getInfluencers, []);
-  const [pro, setPro] = useState(
-    () => !!params.get('campaign') || localStorage.getItem('adstudio-mode') === 'pro',
+  const { session } = useSession();
+  const accountId = session.userId || session.email || 'brand';
+  const campaignId = params.get('campaign') || '';
+  const productId = params.get('product') || '';
+  const creatorId = params.get('creator') || '';
+  const professional = params.get('mode') === 'pro';
+  const entry = campaignId
+    ? `campaign:${campaignId}`
+    : productId || creatorId
+      ? `entry:${productId}:${creatorId}`
+      : 'current';
+  const storageKey = campaignId
+    ? campaignDraftKey(accountId, campaignId)
+    : `ai-studio:v2:${accountId}:${entry}`;
+  return (
+    <StudioEntry
+      key={`${storageKey}:${professional}`}
+      {...{ accountId, campaignId, productId, creatorId, professional, storageKey }}
+    />
   );
-  const setMode = (v: boolean) => {
-    setPro(v);
-    try {
-      localStorage.setItem('adstudio-mode', v ? 'pro' : 'guided');
-    } catch {
-      /* storage unavailable */
-    }
-  };
+}
+
+function StudioEntry({
+  accountId,
+  campaignId,
+  productId,
+  creatorId,
+  professional,
+  storageKey,
+}: {
+  accountId: string;
+  campaignId: string;
+  productId: string;
+  creatorId: string;
+  professional: boolean;
+  storageKey: string;
+}) {
+  const products = useResource<BrandProduct[]>(brandApi.getProducts, []);
   const campaigns = useResource<BrandCampaign[]>(brandApi.getCampaigns, []);
+  const [saved] = useState(() => loadDraft(storageKey));
+  const [pro, setPro] = useState(professional);
+  const campaign = campaigns.data.find((item) => item.id === campaignId);
+  const product = products.data.find((item) => item.id === (campaign?.productId || productId));
+  const initial = saved || newDraft(product, campaign, creatorId);
+
+  const onProduct = useCallback(
+    (value: BrandProduct) => {
+      products.setData((items) => [value, ...items.filter((item) => item.id !== value.id)]);
+    },
+    [products.setData],
+  );
+
+  const onCampaign = useCallback(
+    (value: BrandCampaign) => {
+      campaigns.setData((items) =>
+        items.some((item) => item.id === value.id)
+          ? items.map((item) => (item.id === value.id ? value : item))
+          : [value, ...items],
+      );
+    },
+    [campaigns.setData],
+  );
+
+  return (
+    <div className="studio-page">
+      <header className="studio-header">
+        <h1>Creează un videoclip</h1>
+        <div className="studio-mode" role="group" aria-label="Mod de lucru">
+          <button type="button" aria-pressed={!pro} onClick={() => setPro(false)}>
+            <Sparkles size={15} aria-hidden /> Ghidat
+          </button>
+          <button type="button" aria-pressed={pro} onClick={() => setPro(true)}>
+            <SlidersHorizontal size={15} aria-hidden /> Control profesional
+          </button>
+        </div>
+      </header>
+      <ResourceView {...products}>
+        {!saved && campaignId && campaigns.status !== 'success' ? (
+          <ResourceView {...campaigns}>{null}</ResourceView>
+        ) : (
+          <StudioWorkspace
+            accountId={accountId}
+            storageKey={storageKey}
+            initial={initial}
+            deepLinkedCreator={creatorId}
+            products={products.data}
+            campaigns={campaigns}
+            onProduct={onProduct}
+            onCampaign={onCampaign}
+            pro={pro}
+            onGuided={() => setPro(false)}
+            initiallyOpen={professional && !!campaignId}
+          />
+        )}
+      </ResourceView>
+    </div>
+  );
+}
+
+function StudioWorkspace({
+  accountId,
+  storageKey,
+  initial,
+  deepLinkedCreator,
+  products,
+  campaigns,
+  onProduct,
+  onCampaign,
+  pro,
+  onGuided,
+  initiallyOpen,
+}: {
+  accountId: string;
+  storageKey: string;
+  initial: ReturnType<typeof newDraft>;
+  deepLinkedCreator: string;
+  products: BrandProduct[];
+  campaigns: ReturnType<typeof useResource<BrandCampaign[]>>;
+  onProduct: (product: BrandProduct) => void;
+  onCampaign: (campaign: BrandCampaign) => void;
+  pro: boolean;
+  onGuided: () => void;
+  initiallyOpen: boolean;
+}) {
+  const state = useStudioDraft(accountId, storageKey, initial);
+  const { draft, update } = state;
+  const [proSource, setProSource] = useState<{ id: string; guidedId: string }>();
+  const draftCache = useRef(new Map<string, AdvertisementScript>());
+  const [open, setOpen] = useState(initiallyOpen);
   const videos = useResource(studioApi.videos, []);
-  const [productId, setProductId] = useState(params.get('product') || '');
-  const [open, setOpen] = useState(!!params.get('campaign'));
-  const [guidedCampaignId, setGuidedCampaignId] = useState<string>();
-  const pendingVideos = videos.data.some(({ status }) =>
+  const pending = videos.data.some(({ status }) =>
     ['PENDING', 'PREPARING', 'RENDERING'].includes(status),
   );
   const setVideos = videos.setData;
+  const activeProductId = proSource?.guidedId === draft.productId ? proSource.id : draft.productId;
+  const proProduct = products.find((item) => item.id === activeProductId) || products[0];
+  const sharedProduct = proProduct?.id === draft.productId;
+
   useEffect(() => {
-    if (!pendingVideos || open) return;
+    if (!pending) return;
     let active = true;
-    const timer = setInterval(() => {
-      void studioApi
-        .videos()
-        .then((items) => {
-          if (active) setVideos(items);
-        })
-        .catch(() => undefined);
-    }, 8000);
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const items = await studioApi.videos();
+        if (active) setVideos(items);
+      } finally {
+        if (active) timer = setTimeout(() => void refresh().catch(() => undefined), 8000);
+      }
+    }
+    timer = setTimeout(() => void refresh().catch(() => undefined), 8000);
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
-  }, [open, pendingVideos, setVideos]);
-  const campaign = campaigns.data.find((c) => c.id === params.get('campaign'));
-  const product =
-    products.data.find((p) => p.id === (productId || campaign?.productId)) || products.data[0];
+  }, [pending, setVideos]);
+
   return (
     <>
-      <PageHeader
-        title="AI Studio"
-        description={
-          pro
-            ? 'Transformă brief-ul campaniei în scenarii și prompturi de producție, folosind OpenAI.'
-            : 'Alegi produsul, creatorul și ideea. Restul îl facem noi.'
-        }
-        actions={
-          <div className="dash-mode" role="group" aria-label="Mod de lucru">
-            <button type="button" aria-pressed={!pro} onClick={() => setMode(false)}>
-              Ghidat
-            </button>
-            <button type="button" aria-pressed={pro} onClick={() => setMode(true)}>
-              Control profesional
-            </button>
-          </div>
-        }
-      />
-      {!pro ? (
-        <ResourceView {...products}>
-          {!products.data.length ? (
-            <EmptyState
-              title="Adaugă primul produs"
-              description="Reclama pornește de la un produs real."
-              action={<LinkButton to="/brand/products">Produsele companiei</LinkButton>}
-            />
-          ) : (
-            <AdWizard
-              products={products.data}
-              creators={creators.data}
-              onSwitchPro={(campaignId, productId) => {
-                if (productId) setProductId(productId);
-                setGuidedCampaignId(campaignId);
-                setOpen(!!campaignId);
-                setMode(true);
-              }}
-            />
-          )}
-        </ResourceView>
-      ) : (
-        <ResourceView {...products}>
-          {!products.data.length ? (
-            <EmptyState
-              title="Adaugă primul produs"
-              description="Scenariile folosesc datele reale ale produsului și campaniei."
-              action={<LinkButton to="/brand/products">Produsele companiei</LinkButton>}
-            />
-          ) : (
-            <Card className="space-y-5">
-              <SelectField
-                label="Produs"
-                value={product?.id || ''}
-                options={products.data.map((p) => ({ value: p.id, label: p.name }))}
-                onChange={(e) => setProductId(e.target.value)}
-              />
-              <Notice tone="info">
-                Generarea scenariilor este disponibilă înaintea acceptării invitației. Producția
-                video necesită acceptarea colaborării AI, acordul pentru imagine și voce și
-                aprobarea versiunii curente de către creator.
-              </Notice>
-              <Button icon={<Sparkles size={18} />} onClick={() => setOpen(true)}>
-                Vezi și editează prompturile
-              </Button>
-            </Card>
-          )}
-        </ResourceView>
+      <div hidden={pro}>
+        <AdWizard
+          accountId={accountId}
+          state={state}
+          visible={!pro}
+          deepLinkedCreator={deepLinkedCreator}
+          products={products}
+          campaigns={campaigns.data}
+          campaignsStatus={campaigns.status}
+          campaignsError={campaigns.error}
+          reloadCampaigns={campaigns.reload}
+          onProduct={onProduct}
+          onCampaign={onCampaign}
+          onVideo={videos.reload}
+        />
+      </div>
+      {pro && proProduct && (
+        <Card className="studio-pro-panel space-y-5">
+          <SelectField
+            label="Produs"
+            value={proProduct?.id || ''}
+            options={products.map((item) => ({ value: item.id, label: item.name }))}
+            onChange={(event) => {
+              const product = products.find((item) => item.id === event.target.value);
+              setProSource({ id: event.target.value, guidedId: draft.productId });
+              if (!draft.productId && product) update(() => newDraft(product));
+            }}
+          />
+          <Notice tone="info">
+            Poți genera scenarii înainte ca un creator să accepte invitația. Producția video
+            necesită licența pentru imagine și voce și aprobarea versiunii curente a scenariului.
+          </Notice>
+          <Button icon={<SlidersHorizontal size={18} aria-hidden />} onClick={() => setOpen(true)}>
+            Vezi și editează prompturile
+          </Button>
+        </Card>
       )}
-      <section className="mt-6 space-y-4">
-        <h2 className="text-heading">Reclame video</h2>
+      {pro && !proProduct && (
+        <Card className="space-y-4">
+          <p>Adaugă un produs pentru a începe.</p>
+          <Button onClick={onGuided}>Adaugă primul produs</Button>
+        </Card>
+      )}
+      <details className="studio-library">
+        <summary>
+          <Film size={18} aria-hidden /> Reclame video
+        </summary>
         <ResourceView {...videos}>
           {videos.data.length === 0 ? (
-            <p className="text-muted-light">Reclamele generate apar aici.</p>
+            <p>Reclamele generate apar aici.</p>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="studio-library-items">
               {videos.data.map((video) => (
-                <Card key={video.id} className="space-y-3">
-                  <h3 className="font-semibold">{video.campaign}</h3>
-                  <p className="text-caption text-muted-light">{video.creator}</p>
-                  {video.status === 'READY' && (
+                <article key={video.id}>
+                  <h3>{video.campaign}</h3>
+                  <p>{video.creator}</p>
+                  {video.status === 'READY' ? (
                     <video
-                      className="max-h-96 w-full rounded-control"
-                      src={videoFileUrl(video.id)}
+                      src={videoFileUrl(video.id)} controlsList={video.reviewStatus === "approved" ? undefined : "nodownload"}
                       controls
                       playsInline
                       preload="none"
                       aria-label={`Reclamă pentru ${video.campaign}`}
                     />
+                  ) : video.status === 'FAILED' ? (
+                    <p className="studio-error">
+                      {video.errorMessage || 'Generarea video a eșuat.'}
+                    </p>
+                  ) : (
+                    <p>Reclama se generează.</p>
                   )}
-                  {video.status === 'FAILED' && (
-                    <Notice tone="error">{video.errorMessage || 'Generarea video a eșuat.'}</Notice>
-                  )}
-                  {video.status !== 'READY' && video.status !== 'FAILED' && (
-                    <p className="text-caption text-muted-light">Reclama se generează.</p>
-                  )}
-                </Card>
+                </article>
               ))}
             </div>
           )}
         </ResourceView>
-      </section>
-      {pro && open && product && (
+      </details>
+      {pro && open && proProduct && (
         <PromptEditor
-          product={product}
-          initialCampaignId={guidedCampaignId ?? campaign?.id}
+          key={proProduct.id}
+          product={proProduct}
+          initialCampaignId={sharedProduct ? draft.campaignId : undefined}
+          initialScriptId={sharedProduct ? draft.scriptId : undefined}
+          draftCache={draftCache.current}
           onClose={() => {
             setOpen(false);
             videos.reload();

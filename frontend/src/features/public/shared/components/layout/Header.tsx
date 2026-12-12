@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, LogOut, Menu, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { accountHome, BRAND_STUDIO_PATH } from '@/config/app';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/components/cn';
 import { useSession } from '@/core/session';
@@ -36,7 +37,7 @@ export function Header() {
 
 
   const handleSwitch = (target: 'brand' | 'creator') => {
-    if (session.role === target) { switchRole(target); navigate(`/${target}/dashboard`); } else { toast.info('Autentifica-te cu un cont pentru acest rol.'); navigate('/login'); }
+    if (session.role === target) { switchRole(target); navigate(accountHome(target)); } else { toast.info('Autentifica-te cu un cont pentru acest rol.'); navigate('/login'); }
   };
 
   const handleLogout = async () => {
@@ -81,8 +82,8 @@ export function Header() {
                 <ArrowLeftRight className="h-4 w-4" aria-hidden />
                 Panou Creator
               </button>
-              <ButtonLink to="/brand/dashboard" variant="light">
-                Panou Brand
+              <ButtonLink to={BRAND_STUDIO_PATH} variant="light">
+                Creează videoclip
               </ButtonLink>
               <button
                 type="button"
@@ -157,10 +158,10 @@ export function Header() {
             ) : (
               <>
                 <Link
-                  to={session.role === 'brand' ? '/brand/dashboard' : '/creator/dashboard'}
+                  to={accountHome(session.role)}
                   className="inline-flex min-h-11 items-center justify-center rounded-control bg-surface px-4 text-[15px] font-semibold text-onlight"
                 >
-                  {session.role === 'brand' ? 'Panou Brand' : 'Panou Creator'}
+                  {session.role === 'brand' ? 'Creează videoclip' : 'Panou Creator'}
                 </Link>
                 <button
                   type="button"

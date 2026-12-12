@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
+import { accountHome } from '@/config/app';
 import { getMe, logoutSession } from '@/features/public/api/auth';
 import { SessionContext, useSession, type Session } from './sessionContext';
 export { useSession, type Session, type UserRole } from './sessionContext';
@@ -20,6 +21,6 @@ export function RequireAuth({role}:{role:'brand'|'creator'}) {
  const {session,loading}=useSession();
  if(loading) return <p role="status">Se verifica sesiunea...</p>;
  if(session.role==='guest') return <Navigate to="/login" replace />;
- if(session.role!==role) return <Navigate to={`/${session.role}/dashboard`} replace />;
+ if(session.role!==role) return <Navigate to={accountHome(session.role)} replace />;
  return <Outlet key={session.userId} />;
 }

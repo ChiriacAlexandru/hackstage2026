@@ -74,7 +74,9 @@ export class AiStudioService {
   async summary(brandId: string) {
     return (
       await this.db.query(
-        'SELECT id,product_id AS "productId",campaign_id AS "campaignId",status,current_version AS version FROM ai_advertisement_scripts WHERE brand_id=$1',
+        `SELECT id,product_id AS "productId",campaign_id AS "campaignId",collaboration_id AS "collaborationId",
+         status,current_version AS version,updated_at AS "updatedAt"
+         FROM ai_advertisement_scripts WHERE brand_id=$1 ORDER BY updated_at DESC,id`,
         [brandId],
       )
     ).rows;

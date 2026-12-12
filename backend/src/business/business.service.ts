@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {
   Injectable,
   NotFoundException,
@@ -7,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Database } from '../database';
+import { MistralSpeechProvider } from '../ai-studio/providers/mistral-speech.provider';
 import {
   CampaignContextService,
   contextHash,
@@ -18,11 +20,17 @@ import {
   ProductSchema,
   parse,
 } from './schemas';
+
+const activeAiRate = `(SELECT min((i.data->>'price')::numeric) FROM catalog_items i
+  WHERE i.owner_id=u.id AND i.kind='services' AND i.data->>'active'='true'
+    AND i.data->>'type'='ai_license' AND jsonb_typeof(i.data->'price')='number')`;
+
 @Injectable()
 export class BusinessService {
   constructor(
     private readonly db: Database,
     private readonly context: CampaignContextService,
+    private readonly speech: MistralSpeechProvider,
   ) {}
   async settings(brandId: string) {
     const { rows } = await this.db.query(
@@ -97,6 +105,19 @@ export class BusinessService {
   }
   async saveProduct(brandId: string, input: unknown, id?: string) {
     const p = parse(ProductSchema, input);
+    if (p.imageUrl.startsWith('data:')) {
+      try {
+        const input = Buffer.from(p.imageUrl.split(',')[1], 'base64');
+        const image = sharp(input, { limitInputPixels: 25000000 });
+        const { format } = await image.metadata();
+        if (!format || !['jpeg', 'png', 'webp'].includes(format)) throw new Error();
+        p.imageUrl = 'data:image/webp;base64,' + (await image.rotate().resize(1000, 1000, {
+          fit: 'inside', withoutEnlargement: true,
+        }).webp({ quality: 82 }).toBuffer()).toString('base64');
+      } catch {
+        throw new BadRequestException('Alege o imagine JPG, PNG sau WebP validă.');
+      }
+    }
     let res;
     const values = [
       p.name,
@@ -141,34 +162,71 @@ export class BusinessService {
       throw e;
     }
   }
-  async creators() {
+  async creators(brandId: string, productId?: string, campaignId?: string, platform?: string) {
+    let subject: { category: string; channels: string[]; company_name: string; brief: string } | undefined;
+    if (productId || campaignId) {
+      const { rows } = await this.db.query(
+        `SELECT p.category,b.company_name,coalesce(c.channels,'[]'::jsonb) AS channels,
+          coalesce(c.brief,p.description) AS brief
+         FROM products p JOIN brand_profiles b ON b.user_id=p.brand_id
+         LEFT JOIN campaigns c ON c.product_id=p.id AND c.brand_id=p.brand_id AND c.id=$3
+         WHERE p.brand_id=$1 AND ($2::uuid IS NULL OR p.id=$2) AND ($3::uuid IS NULL OR c.id=$3)`,
+        [brandId, productId ?? null, campaignId ?? null],
+      );
+      subject = rows[0];
+      if (!subject) throw new NotFoundException('Campania sau produsul nu a fost găsit.');
+    }
     return (
       await this.db.query(
-        `SELECT u.id,u.display_name,cp.username,cp.category,cp.main_platform FROM users u JOIN creator_profiles cp ON cp.user_id=u.id WHERE u.email_verified_at IS NOT NULL ORDER BY u.display_name`,
+        `SELECT u.id,u.display_name,u.avatar_webp IS NOT NULL AS has_portrait,
+          cp.published OR co.id IS NOT NULL AS profile_visible,
+          CASE WHEN cp.published OR co.id IS NOT NULL THEN u.avatar_webp END AS avatar_webp,
+          u.location,u.bio,u.profile_details->'categories' AS categories,
+          u.profile_details->>'messagePriceCredits' AS message_rate,
+          cp.username,cp.category,cp.main_platform,cp.restrictions,${activeAiRate} AS ai_rate,
+          EXISTS(SELECT 1 FROM creator_favorites f WHERE f.brand_id=$1 AND f.creator_id=u.id) AS favorite
+         FROM users u JOIN creator_profiles cp ON cp.user_id=u.id
+         LEFT JOIN collaborations co ON co.influencer_id=u.id AND co.campaign_id=$2
+         WHERE u.email_verified_at IS NOT NULL ORDER BY lower(u.display_name),u.id`,
+        [brandId, campaignId ?? null],
       )
-    ).rows.map((c) => ({
-      id: c.id,
-      name: c.display_name,
-      handle: '@' + c.username,
-      categories: [c.category],
-      platforms: [c.main_platform],
-      location: '',
-      followers: 0,
-      engagementRate: 0,
-      startingRate: 0,
-      messageCostCredits: 0,
-      aiLicensingAvailable: false,
-      usesImage: false,
-      usesVoice: false,
-      verified: false,
-      favorite: false,
-      bio: '',
-      matchConfidence: 'insufficient',
-      matchReasons: [],
-      audienceSummary: 'Date indisponibile',
-      toneSummary: '',
-      blockedCategories: [],
-    }));
+    ).rows.map((c) => {
+      const categories: string[] = c.profile_visible && Array.isArray(c.categories)
+        ? c.categories.filter((category: unknown): category is string => typeof category === 'string')
+        : [c.category];
+      const matchReasons: string[] = [];
+      if (subject && categories.some((category) => category.toLowerCase() === subject.category.toLowerCase()))
+        matchReasons.push('Categorie potrivită produsului');
+      if (platform === c.main_platform || subject?.channels.includes(c.main_platform))
+        matchReasons.push('Platformă comună');
+      const aiLicensingRate = c.ai_rate === null ? null : Number(c.ai_rate);
+      const blocked = subject && this.blocked(c.restrictions, subject.company_name, subject.category, subject.brief);
+      return {
+        id: c.id,
+        name: c.display_name,
+        handle: '@' + c.username,
+        avatar: c.avatar_webp ? 'data:image/webp;base64,' + c.avatar_webp.toString('base64') : null,
+        categories,
+        platforms: [c.main_platform],
+        location: c.profile_visible ? c.location : '',
+        followers: 0,
+        engagementRate: 0,
+        startingRate: aiLicensingRate ?? 0,
+        aiLicensingRate,
+        messageCostCredits: c.profile_visible ? Number(c.message_rate) || 0 : 0,
+        aiLicensingAvailable: !blocked && c.has_portrait && this.speech.hasVoice(c.id),
+        usesImage: false,
+        usesVoice: false,
+        verified: false,
+        favorite: c.favorite,
+        bio: c.profile_visible ? c.bio : '',
+        matchConfidence: matchReasons.length > 1 ? 'high' : matchReasons.length ? 'medium' : 'insufficient',
+        matchReasons,
+        audienceSummary: 'Date indisponibile',
+        toneSummary: '',
+        blockedCategories: [],
+      };
+    });
   }
   async campaigns(brandId: string, id?: string) {
     const { rows } = await this.db.query(
@@ -177,18 +235,29 @@ export class BusinessService {
     );
     const result = [];
     for (const c of rows) {
-      const creators = (
+      const collaborations = (
         await this.db.query(
-          'SELECT co.*,u.display_name,cp.username FROM collaborations co JOIN users u ON u.id=co.influencer_id JOIN creator_profiles cp ON cp.user_id=u.id WHERE co.campaign_id=$1',
+          `SELECT co.*,u.display_name,cp.username,l.status AS license_status,l.scope_hash,l.revoked_at,
+           (l.image_consent AND l.voice_consent AND l.terms_consent) AS consent_complete
+           FROM collaborations co JOIN users u ON u.id=co.influencer_id
+           JOIN creator_profiles cp ON cp.user_id=u.id LEFT JOIN ai_licenses l ON l.collaboration_id=co.id
+           WHERE co.campaign_id=$1`,
           [c.id],
         )
-      ).rows.map((r) => ({
+      ).rows;
+      const scopeHash = collaborations.some((r) => r.license_status === 'active')
+        ? (await this.context.build(brandId, c.id, c.product_id)).scopeHash
+        : null;
+      const expired = c.end_date.toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10);
+      const creators = collaborations.map((r) => ({
         id: r.influencer_id,
         collaborationId: r.id,
         name: r.display_name,
         handle: '@' + r.username,
         role: r.type === 'ai_ad' ? 'Licență AI' : 'Colaborare clasică',
         status: r.decision === 'accepted' ? 'confirmed' : 'pending',
+        decision: r.decision,
+        consentStatus: this.creatorConsentStatus(r, expired, scopeHash),
         fee: Number(r.fee),
       }));
       result.push({
@@ -217,10 +286,22 @@ export class BusinessService {
         callToAction: c.call_to_action,
         requirements: c.requirements,
         restrictions: c.restrictions,
+        autoGenerateScript: c.auto_generate_script,
       });
     }
     if (id && !result.length) throw new NotFoundException();
     return id ? result[0] : result;
+  }
+  private creatorConsentStatus(collaboration: any, expired: boolean, scopeHash: string | null) {
+    if (collaboration.type !== 'ai_ad') return 'not_requested';
+    if (collaboration.decision === 'declined') return 'declined';
+    if (collaboration.status === 'cancelled') return 'cancelled';
+    if (expired || collaboration.license_status === 'expired') return 'expired';
+    if (collaboration.decision !== 'accepted') return 'awaiting_acceptance';
+    if (collaboration.revoked_at || collaboration.license_status === 'revoked') return 'revoked';
+    if (collaboration.license_status === 'active' && collaboration.consent_complete && collaboration.scope_hash === scopeHash)
+      return 'active';
+    return 'awaiting_consent';
   }
   async createCampaign(brandId: string, input: unknown, idempotencyKey: string) {
     const v = parse(CampaignSchema, input);
@@ -248,8 +329,8 @@ export class BusinessService {
       ]);
       if (!product.rowCount) throw new NotFoundException('Produsul nu a fost găsit.');
       await c.query(
-        `INSERT INTO campaigns(id,brand_id,product_id,name,objective,type,status,budget,start_date,end_date,channels,brief,target_audience,deliverables,language,duration_seconds,aspect_ratio,tone,visual_style,call_to_action,requirements,restrictions,creation_key)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+        `INSERT INTO campaigns(id,brand_id,product_id,name,objective,type,status,budget,start_date,end_date,channels,brief,target_audience,deliverables,language,duration_seconds,aspect_ratio,tone,visual_style,call_to_action,requirements,restrictions,creation_key,auto_generate_script)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
         [
           id,
           brandId,
@@ -274,6 +355,7 @@ export class BusinessService {
           v.requirements,
           v.restrictions,
           idempotencyKey,
+          v.autoGenerateScript ?? true,
         ],
       );
       await c.query('UPDATE campaigns SET creation_fingerprint=$1 WHERE id=$2', [
@@ -307,6 +389,62 @@ export class BusinessService {
       throw e;
     } finally {
       c.release();
+    }
+  }
+  async inviteAiCreator(brandId: string, campaignId: string, influencerId: string) {
+    const tx = await this.db.connect();
+    try {
+      await tx.query('BEGIN');
+      const { rows: [campaign] } = await tx.query(
+        `SELECT c.status,c.type,c.brief,c.end_date >= current_date AS within_term,
+          p.category,b.company_name FROM campaigns c JOIN products p ON p.id=c.product_id
+         JOIN brand_profiles b ON b.user_id=c.brand_id
+         WHERE c.id=$1 AND c.brand_id=$2 FOR UPDATE OF c`,
+        [campaignId, brandId],
+      );
+      if (!campaign) throw new NotFoundException('Campania nu există.');
+      if (campaign.type === 'classic' || !campaign.within_term || !['draft', 'active'].includes(campaign.status))
+        throw new ConflictException('Alege o campanie AI activă sau o ciornă pentru care nu a trecut termenul.');
+
+      const { rows: [existing] } = await tx.query(
+        'SELECT id,type,status,decision FROM collaborations WHERE campaign_id=$1 AND influencer_id=$2',
+        [campaignId, influencerId],
+      );
+      if (existing && existing.type !== 'ai_ad')
+        throw new ConflictException('Creatorul are deja o colaborare clasică în această campanie.');
+      let collaborationId = existing?.id;
+      if (!collaborationId) {
+        const { rows: [creator] } = await tx.query(
+          `SELECT u.avatar_webp IS NOT NULL AS has_portrait,cp.restrictions,${activeAiRate} AS ai_rate,
+            coalesce((SELECT sum(fee) FROM collaborations WHERE campaign_id=$2 AND status NOT IN ('cancelled','declined')),0) AS reserved,
+            (SELECT budget FROM campaigns WHERE id=$2) AS budget
+           FROM users u JOIN creator_profiles cp ON cp.user_id=u.id
+           WHERE u.id=$1 AND u.email_verified_at IS NOT NULL`,
+          [influencerId, campaignId],
+        );
+        if (!creator?.has_portrait || !this.speech.hasVoice(influencerId))
+          throw new ConflictException('Creatorul nu este disponibil pentru reclame AI.');
+        if (this.blocked(creator.restrictions, campaign.company_name, campaign.category, campaign.brief))
+          throw new ConflictException('Campania nu se încadrează în preferințele creatorului.');
+        const fee = Number(creator.ai_rate ?? 0);
+        if (Math.round(fee * 100) + Math.round(Number(creator.reserved) * 100) > Math.round(Number(creator.budget) * 100))
+          throw new ConflictException('Tariful depășește bugetul rămas al campaniei.');
+        collaborationId = randomUUID();
+        await tx.query(
+          `INSERT INTO collaborations(id,campaign_id,influencer_id,type,service,fee)
+           VALUES($1,$2,$3,'ai_ad','Licență AI',$4)`,
+          [collaborationId, campaignId, influencerId, fee],
+        );
+      }
+      if (campaign.status === 'draft' && existing?.status !== 'cancelled' && existing?.decision !== 'declined')
+        await tx.query("UPDATE campaigns SET status='active',updated_at=now() WHERE id=$1", [campaignId]);
+      await tx.query('COMMIT');
+      return { collaborationId };
+    } catch (error) {
+      await tx.query('ROLLBACK');
+      throw error;
+    } finally {
+      tx.release();
     }
   }
   async updateCampaign(brandId: string, id: string, input: unknown) {

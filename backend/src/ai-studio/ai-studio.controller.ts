@@ -6,6 +6,7 @@ import {
   Headers,
   Param,
   ParseIntPipe,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -61,7 +62,9 @@ export class AiStudioController {
   ) {
     return this.studio.forProduct(r.user.id, id);
   }
-  @Get('scripts/:id') get(@Req() r: UserRequest, @Param('id', ParseUUIDPipe) id: string) {
+  @Get('scripts/:id')
+  @Header('Cache-Control', 'private, no-store')
+  get(@Req() r: UserRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.studio.get(r.user.id, id);
   }
   @Patch('scripts/:id') async update(
@@ -97,12 +100,24 @@ export class AiStudioController {
     await this.prompts.edit(r.user.id, id, dto.expectedVersion, {}, version);
     return this.studio.get(r.user.id, id);
   }
-  @Get('scripts/:id/video-eligibility') eligibility(
+  @Get('scripts/:id/video-eligibility')
+  @Header('Cache-Control', 'private, no-store')
+  eligibility(
     @Req() r: UserRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Query('collaborationId', new ParseUUIDPipe({ optional: true })) collaborationId?: string,
+    @Query('scriptVersion', new ParseIntPipe({ optional: true })) scriptVersion?: number,
   ) {
-    return this.video.check(r.user.id, id, collaborationId);
+    return this.video.check(r.user.id, id, collaborationId, scriptVersion);
+  }
+  @Post('scripts/:id/request-approval')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  requestApproval(
+    @Req() r: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: GenerateVideoDto,
+  ) {
+    return this.video.requestApproval(r.user.id, id, dto.collaborationId, dto.scriptVersion);
   }
   @Post('scripts/:id/generate-audio')
   @Header('Cache-Control', 'no-store')
@@ -135,17 +150,27 @@ export class AiStudioController {
     return { job };
   }
   @Get('videos/:id/file')
+  @Roles('brand', 'creator')
   @Header('Cache-Control', 'private, no-store')
   @Header('Cross-Origin-Resource-Policy', 'same-site')
   async videoFile(
     @Req() r: UserRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Headers('range') range: string | undefined,
+    @Query('download') download: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const video = await this.production.file(r.user.id, id);
+    const video = await this.production.file(
+      r.user.id,
+      id,
+      download === '1',
+      r.user.role === 'creator',
+    );
     res.setHeader('Accept-Ranges', 'bytes');
-    const options = { type: 'video/mp4', disposition: 'inline; filename="reclama.mp4"' };
+    const options = {
+      type: 'video/mp4',
+      disposition: `${download === '1' ? 'attachment' : 'inline'}; filename="reclama.mp4"`,
+    };
     if (!range) return new StreamableFile(video, options);
 
     const match = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -159,6 +184,23 @@ export class AiStudioController {
     res.status(206).setHeader('Content-Range', `bytes ${start}-${end}/${video.length}`);
     return new StreamableFile(video.subarray(start, end + 1), options);
   }
+  @Get('video-reviews')
+  @Roles('creator')
+  reviews(@Req() r: UserRequest) {
+    return this.production.reviews(r.user.id);
+  }
+
+  @Post('video-reviews/:id/:decision')
+  @Roles('creator')
+  review(
+    @Req() r: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('decision', new ParseEnumPipe({ approved: 'approved', rejected: 'rejected' }))
+    decision: 'approved' | 'rejected',
+  ) {
+    return this.production.decideReview(r.user.id, id, decision);
+  }
+
   @Get('videos')
   @Header('Cache-Control', 'no-store')
   videos(@Req() r: UserRequest) {

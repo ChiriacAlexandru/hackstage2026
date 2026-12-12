@@ -1,0 +1,382 @@
+.studio-motion {
+  --studio-motion-panel: color-mix(in srgb, var(--background) 86%, var(--primary));
+  --studio-motion-edge: color-mix(in srgb, var(--primary) 62%, var(--background));
+  --studio-motion-low: color-mix(in srgb, var(--primary) 33%, var(--background));
+  --studio-motion-ease: cubic-bezier(0.23, 0.8, 0.24, 1);
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  margin-inline: auto;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.studio-motion__frame,
+.studio-motion__orbit {
+  stroke: var(--studio-motion-edge);
+  opacity: 0.48;
+}
+
+.studio-motion__orbit {
+  stroke-dasharray: 2 6;
+}
+
+.studio-motion__surface,
+.studio-motion__ghost {
+  fill: var(--studio-motion-panel);
+  stroke: var(--studio-motion-edge);
+  stroke-width: 1.5;
+}
+
+.studio-motion__ghost {
+  opacity: 0.56;
+}
+
+.studio-motion__outline {
+  stroke: var(--studio-motion-edge);
+  stroke-width: 1.5;
+}
+
+.studio-motion__bright,
+.studio-motion__grain,
+.studio-motion__writing {
+  stroke: var(--primary-light);
+  stroke-width: 2;
+}
+
+.studio-motion__ink {
+  stroke: var(--studio-motion-low);
+  stroke-width: 1.5;
+}
+
+.studio-motion__seal,
+.studio-motion__sand,
+.studio-motion__queue-node,
+.studio-motion__wave {
+  fill: var(--primary);
+}
+
+.studio-motion__paper {
+  fill: var(--primary-light);
+}
+
+.studio-motion__inside {
+  fill: var(--background);
+  stroke: var(--studio-motion-edge);
+  stroke-width: 1.5;
+}
+
+.studio-motion__trail {
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 0.2 1;
+  opacity: 0;
+  animation: studio-motion-trail 840ms ease 470ms both;
+}
+
+.studio-motion__letter {
+  animation: studio-motion-slide-letter 370ms var(--studio-motion-ease) both;
+}
+
+.studio-motion__flap {
+  fill: var(--studio-motion-low);
+  stroke: var(--studio-motion-edge);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: studio-motion-fold 440ms var(--studio-motion-ease) both;
+}
+
+.studio-motion__envelope {
+  transform-origin: 153px 106px;
+  animation: studio-motion-flight 820ms var(--studio-motion-ease) 450ms both;
+}
+
+.studio-motion__envelope .studio-motion__seal {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: studio-motion-seal 260ms var(--studio-motion-ease) 290ms both;
+}
+
+.studio-motion__receipt {
+  transform-origin: 265px 82px;
+  animation: studio-motion-seal 400ms var(--studio-motion-ease) 940ms both;
+}
+
+.studio-motion__hourglass {
+  transform-origin: 180px 110px;
+  animation: studio-motion-turn 4.6s ease-in-out both;
+}
+
+.studio-motion__sand--upper,
+.studio-motion__sand--lower {
+  transform-box: fill-box;
+}
+
+.studio-motion__sand--upper {
+  transform-origin: 50% 100%;
+  animation: studio-motion-drain 4.6s linear both;
+}
+
+.studio-motion__sand--lower {
+  transform-origin: 50% 100%;
+  animation: studio-motion-collect 4.6s linear both;
+}
+
+.studio-motion__grain {
+  opacity: 0.55;
+  stroke-width: 1;
+  stroke-dasharray: 1 4;
+  animation: studio-motion-grain 4.6s linear both;
+}
+
+.studio-motion__writing {
+  stroke-dasharray: 1;
+  animation: studio-motion-write 560ms ease-out calc(100ms + 165ms * var(--studio-motion-order))
+    both;
+}
+
+.studio-motion__queue-node {
+  animation: studio-motion-queue 1.25s ease-in-out calc(190ms * var(--studio-motion-order)) 3;
+}
+
+.studio-motion__needle {
+  fill: var(--studio-motion-low);
+  stroke: var(--primary-light);
+  stroke-width: 1.5;
+  transform-origin: 180px 110px;
+  animation: studio-motion-align 1.55s var(--studio-motion-ease) both;
+}
+
+.studio-motion__wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: studio-motion-wave 990ms ease-in-out calc(-83ms * var(--studio-motion-order)) 4;
+}
+
+.studio-motion__image {
+  fill: var(--studio-motion-low);
+}
+
+.studio-motion__image-hills {
+  fill: var(--studio-motion-edge);
+}
+
+.studio-motion__reveal {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: studio-motion-image-reveal 1.3s var(--studio-motion-ease) both;
+}
+
+.studio-motion__film {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: studio-motion-film 740ms var(--studio-motion-ease)
+    calc(120ms * var(--studio-motion-order)) both;
+}
+
+.studio-motion__spark {
+  fill: var(--studio-motion-low);
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  transform-origin: 180px 110px;
+  animation: studio-motion-spark 1.15s var(--studio-motion-ease) both;
+}
+
+.studio-motion__player {
+  transform-origin: 180px 110px;
+  animation: studio-motion-player 450ms var(--studio-motion-ease) both;
+}
+
+@keyframes studio-motion-write {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes studio-motion-slide-letter {
+  from {
+    transform: translateY(-18px);
+  }
+  to {
+    transform: translateY(14px);
+  }
+}
+
+@keyframes studio-motion-fold {
+  0%,
+  33% {
+    transform: scaleY(-0.88);
+  }
+  74% {
+    transform: scaleY(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes studio-motion-flight {
+  16% {
+    transform: translate(-10px, 5px) rotate(5deg);
+  }
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(115px, -27px) rotate(-17deg) scale(0.25);
+  }
+}
+
+@keyframes studio-motion-seal {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  64% {
+    opacity: 1;
+    transform: scale(1.13);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes studio-motion-trail {
+  0% {
+    stroke-dashoffset: 0.2;
+  }
+  23%,
+  62% {
+    opacity: 0.8;
+  }
+  100% {
+    stroke-dashoffset: -0.84;
+  }
+}
+
+@keyframes studio-motion-turn {
+  0%,
+  80% {
+    transform: none;
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes studio-motion-drain {
+  0% {
+    transform: scaleY(1);
+  }
+  83%,
+  100% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes studio-motion-collect {
+  0% {
+    transform: scaleY(0.08);
+  }
+  83%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes studio-motion-grain {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  74% {
+    opacity: 0.55;
+  }
+  83%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -23;
+  }
+}
+
+@keyframes studio-motion-queue {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  48% {
+    opacity: 1;
+  }
+}
+
+@keyframes studio-motion-align {
+  0% {
+    transform: rotate(-64deg);
+  }
+  65% {
+    transform: rotate(7deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes studio-motion-wave {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scaleY(0.43);
+  }
+  54% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes studio-motion-image-reveal {
+  from {
+    transform: scaleX(0.04);
+  }
+}
+
+@keyframes studio-motion-film {
+  from {
+    opacity: 0;
+    transform: translateX(25px) rotate(7deg) scale(0.86);
+  }
+}
+
+@keyframes studio-motion-spark {
+  0% {
+    opacity: 0.4;
+    transform: rotate(-24deg) scale(0.64);
+  }
+  65% {
+    transform: rotate(5deg) scale(1.08);
+  }
+}
+
+@keyframes studio-motion-player {
+  from {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-motion * {
+    animation: none;
+  }
+
+  .studio-motion__envelope,
+  .studio-motion__trail {
+    display: none;
+  }
+
+  .studio-motion__receipt {
+    transform: translateX(-85px);
+  }
+}

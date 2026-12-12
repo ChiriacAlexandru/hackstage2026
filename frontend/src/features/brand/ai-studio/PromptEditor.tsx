@@ -108,15 +108,22 @@ export function PromptEditor({
   product,
   onClose,
   initialCampaignId,
+  initialScriptId,
+  draftCache,
 }: {
   product: BrandProduct;
   onClose: () => void;
   initialCampaignId?: string;
+  initialScriptId?: string;
+  draftCache?: Map<string, AdvertisementScript>;
 }) {
   const [campaigns, setCampaigns] = useState<BrandCampaign[]>([]);
   const [scripts, setScripts] = useState<ScriptSummary[]>([]);
   const [campaignId, setCampaignId] = useState(initialCampaignId || '');
   const [collaborationId, setCollaborationId] = useState('');
+  const [productionCreator, setProductionCreator] = useState('');
+  const initialSelection = useRef(initialScriptId);
+  const videoCollaborationId = collaborationId || productionCreator;
   const [detail, setDetail] = useState<ScriptDetail | null>(null);
   const [draft, setDraft] = useState<AdvertisementScript | null>(null);
   const [loading, setLoading] = useState(true);
@@ -133,16 +140,20 @@ export function PromptEditor({
   const [videoRefresh, setVideoRefresh] = useState(0);
   const videoScriptId = detail?.id;
   const videoVersion = detail?.version;
-  const videoKey = JSON.stringify([videoScriptId, videoVersion, collaborationId]);
+  const videoKey = JSON.stringify([videoScriptId, videoVersion, videoCollaborationId]);
   const videoJob = videoState?.key === videoKey ? videoState.job : null;
   const videoRunning = videoJob && ['PENDING', 'PREPARING', 'RENDERING'].includes(videoJob.status);
   useEffect(() => {
-    if (!videoScriptId || !videoVersion || !collaborationId) return;
+    if (!videoScriptId || !videoVersion || !videoCollaborationId) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
-        const { job } = await studioApi.videoStatus(videoScriptId, collaborationId, videoVersion);
+        const { job } = await studioApi.videoStatus(
+          videoScriptId,
+          videoCollaborationId,
+          videoVersion,
+        );
         if (!active) return;
         setVideoState({ key: videoKey, job });
         if (job && ['PENDING', 'PREPARING', 'RENDERING'].includes(job.status))
@@ -156,7 +167,7 @@ export function PromptEditor({
       active = false;
       clearTimeout(timer);
     };
-  }, [videoScriptId, videoVersion, collaborationId, videoKey, videoRefresh]);
+  }, [videoScriptId, videoVersion, videoCollaborationId, videoKey, videoRefresh]);
   const [audio, setAudio] = useState<{ key: string; url: string } | null>(null);
   useEffect(() => {
     return () => {
@@ -173,15 +184,21 @@ export function PromptEditor({
     !!draft && !!detail?.content && JSON.stringify(draft) !== JSON.stringify(detail.content);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const unsavedKey = detail && `${detail.id}:${detail.version}`;
   const campaign = campaigns.find((c) => c.id === campaignId);
   const selected = scripts.find(
     (s) => s.campaignId === campaignId && (s.collaborationId || '') === collaborationId,
   );
   const generating = active(selected?.status) || active(detail?.status);
   const close = useCallback(() => {
-    if (!dirtyRef.current || window.confirm('Ai modificări nesalvate. Închizi editorul?'))
+    if (draftCache && dirtyRef.current && unsavedKey && draft) draftCache.set(unsavedKey, draft);
+    if (
+      draftCache ||
+      !dirtyRef.current ||
+      window.confirm('Ai modificări nesalvate. Închizi editorul?')
+    )
       onClose();
-  }, [onClose]);
+  }, [draft, draftCache, onClose, unsavedKey]);
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       if (dirtyRef.current) {
@@ -203,6 +220,12 @@ export function PromptEditor({
         setCampaigns(related);
         setScripts(list);
         setCampaignId((prev) => (related.some((c) => c.id === prev) ? prev : related[0]?.id || ''));
+        const selected = list.find(
+          (script) =>
+            script.id === initialSelection.current && script.campaignId === initialCampaignId,
+        );
+        if (selected) setCollaborationId(selected.collaborationId || '');
+        initialSelection.current = undefined;
       })
       .catch((e) => {
         if (alive) setError(message(e));
@@ -225,7 +248,7 @@ export function PromptEditor({
       .then((d) => {
         if (alive) {
           setDetail(d);
-          setDraft(d.content);
+          setDraft(draftCache?.get(`${d.id}:${d.version}`) || d.content);
           setEligibility(d.videoGeneration);
         }
       })
@@ -235,7 +258,7 @@ export function PromptEditor({
     return () => {
       alive = false;
     };
-  }, [selected?.id, refresh]);
+  }, [selected?.id, refresh, draftCache]);
   useEffect(() => {
     if (!selected || !active(selected.status)) return;
     let alive = true;
@@ -272,11 +295,11 @@ export function PromptEditor({
     };
   }, [selected?.id, selected?.status]);
   useEffect(() => {
-    if (!selected || !collaborationId || generating) return;
+    if (!selected || !videoCollaborationId || generating) return;
     let alive = true;
     const load = () =>
       studioApi
-        .eligibility(selected.id, collaborationId)
+        .eligibility(selected.id, videoCollaborationId)
         .then((v) => {
           if (alive) setEligibility(v);
         })
@@ -291,7 +314,7 @@ export function PromptEditor({
       alive = false;
       clearInterval(t);
     };
-  }, [selected?.id, collaborationId, detail?.version, generating]);
+  }, [selected?.id, videoCollaborationId, detail?.version, generating]);
   useEffect(() => {
     if (tab !== 'history' || !detail) return;
     let alive = true;
@@ -311,12 +334,14 @@ export function PromptEditor({
     setDraft(null);
     setDetail(null);
     setPreview(null);
+    setProductionCreator('');
     if (kind === 'campaign') {
       setCampaignId(value);
       setCollaborationId('');
     } else setCollaborationId(value);
   };
   const applyDetail = (d: ScriptDetail) => {
+    if (unsavedKey) draftCache?.delete(unsavedKey);
     setDetail(d);
     setDraft(d.content);
     setEligibility(d.videoGeneration);
@@ -458,13 +483,26 @@ export function PromptEditor({
       .split(/\s+/)
       .filter(Boolean).length || 0;
   const videoDisabled = dirty || !!busy || generating || !eligibility?.allowed;
-  const audioKey = JSON.stringify([detail?.id, detail?.version, collaborationId]);
+  const audioKey = JSON.stringify([detail?.id, detail?.version, videoCollaborationId]);
   const audioUrl = !dirty && eligibility?.allowed && audio?.key === audioKey ? audio.url : null;
   const videoMessage = dirty
     ? 'Salvează modificările înainte de generare.'
-    : !collaborationId
+    : !videoCollaborationId
       ? 'Selectează un influencer pentru această reclamă.'
       : eligibility?.message || (!eligibility ? 'Se verifică eligibilitatea.' : '');
+  const productionCreators = (campaign?.creators || []).filter(
+    (creator) => creator.collaborationId && creator.role === 'Licență AI',
+  );
+  const approvalRequestable =
+    eligibility &&
+    !eligibility.allowed &&
+    !eligibility.approvalRequested &&
+    [
+      'INFLUENCER_NOT_ACCEPTED',
+      'CONSENT_REQUIRED',
+      'CONSENT_SCOPE_CHANGED',
+      'SCRIPT_APPROVAL_REQUIRED',
+    ].includes(eligibility.reason || '');
   return (
     <>
       <Modal
@@ -501,8 +539,12 @@ export function PromptEditor({
                 icon={<Film size={16} aria-hidden />}
                 onClick={() =>
                   void run('video', async () => {
-                    if (!detail || !collaborationId) return;
-                    const job = await studioApi.video(detail.id, collaborationId, detail.version);
+                    if (!detail || !videoCollaborationId) return;
+                    const job = await studioApi.video(
+                      detail.id,
+                      videoCollaborationId,
+                      detail.version,
+                    );
                     setVideoState({ key: videoKey, job });
                     setTab('video');
                     setVideoRefresh((value) => value + 1);
@@ -561,6 +603,44 @@ export function PromptEditor({
                 ]}
               />
             </div>
+          )}
+          {!collaborationId && detail && productionCreators.length > 0 && (
+            <SelectField
+              label="Creator pentru producția video"
+              value={productionCreator}
+              onChange={(event) => {
+                setEligibility(null);
+                setProductionCreator(event.target.value);
+              }}
+              disabled={!!busy}
+              options={[
+                { value: '', label: 'Alege creatorul' },
+                ...productionCreators.map((creator) => ({
+                  value: creator.collaborationId!,
+                  label: creator.name,
+                })),
+              ]}
+            />
+          )}
+          {approvalRequestable && detail && videoCollaborationId && !dirty && (
+            <Button
+              variant="secondary"
+              loading={busy === 'approval'}
+              disabled={!!busy}
+              onClick={() =>
+                void run('approval', async () => {
+                  setEligibility(
+                    await studioApi.requestApproval(
+                      detail.id,
+                      videoCollaborationId,
+                      detail.version,
+                    ),
+                  );
+                })
+              }
+            >
+              Trimite cererea de aprobare
+            </Button>
           )}
           {error && (
             <Notice tone="error">
@@ -701,10 +781,10 @@ export function PromptEditor({
                         loading={busy === 'audio'}
                         onClick={() =>
                           void run('audio', async () => {
-                            if (!detail || !collaborationId) return;
+                            if (!detail || !videoCollaborationId) return;
                             const { audioBase64 } = await studioApi.audio(
                               detail.id,
-                              collaborationId,
+                              videoCollaborationId,
                               detail.version,
                             );
                             const bytes = Uint8Array.from(atob(audioBase64), (c) =>
@@ -764,7 +844,7 @@ export function PromptEditor({
                       <video
                         key={videoJob.id}
                         className="max-h-96 w-full rounded-control"
-                        src={videoFileUrl(videoJob.id)}
+                        src={videoFileUrl(videoJob.id)} controlsList={videoJob.reviewStatus === "approved" ? undefined : "nodownload"}
                         controls
                         playsInline
                         preload="metadata"

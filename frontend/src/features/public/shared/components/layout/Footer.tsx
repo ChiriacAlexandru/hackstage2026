@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { APP_NAME } from '@/config/app';
+import { APP_NAME, BRAND_STUDIO_PATH } from '@/config/app';
 import { Logo } from '@/shared/components/Logo';
 
 const COLS = [
@@ -13,9 +13,9 @@ const COLS = [
     ],
   },
   {
-    title: 'Cont & Panouri',
+    title: 'Cont',
     links: [
-      ['/brand/dashboard', 'Panou Brand'],
+      [BRAND_STUDIO_PATH, 'Creează videoclip'],
       ['/creator/dashboard', 'Panou Creator'],
       ['/register/brand', 'Cont de brand'],
       ['/register/creator', 'Cont de creator'],

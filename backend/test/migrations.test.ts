@@ -35,6 +35,7 @@ test('migration runner upgrades fresh, Stefania and feature schemas twice withou
      assert.equal(result.status,0,variant+': '+result.stdout+result.stderr);
     }
     assert.ok((await db.query("SELECT to_regclass('ai_advertisement_scripts') AS t")).rows[0].t);
+    assert.ok((await db.query("SELECT to_regclass('ai_script_approval_requests') AS t")).rows[0].t);
     if (variant==='feature') {
      assert.equal((await db.query('SELECT product_id FROM campaigns WHERE id=$1',[campaign])).rows[0].product_id,campaign);
      assert.equal((await db.query('SELECT influencer_id,decision FROM collaborations WHERE id=$1',[collaboration])).rows[0].influencer_id,creator);

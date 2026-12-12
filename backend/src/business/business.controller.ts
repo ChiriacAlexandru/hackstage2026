@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Logger,
   Param,
@@ -10,6 +11,7 @@ import {
   Post,
   Put,
   Delete,
+  Query,
   Req,
   UseGuards,
   BadRequestException,
@@ -24,7 +26,7 @@ import {
 } from '../ai-studio/services/script-generation.service';
 import { VideoEligibilityService } from '../ai-studio/services/video-eligibility.service';
 import { BusinessService } from './business.service';
-import { RestrictionsSchema, parse } from './schemas';
+import { CampaignPlatformSchema, RestrictionsSchema, parse } from './schemas';
 type UserRequest = { user: AuthUser };
 @Controller()
 @UseGuards(AuthGuard)
@@ -67,8 +69,13 @@ export class BusinessController {
   ) {
     return this.business.deleteProduct(r.user.id, id);
   }
-  @Get('brand/influencers') @Roles('brand') creators() {
-    return this.business.creators();
+  @Get('brand/influencers') @Roles('brand') @Header('Cache-Control', 'private, no-store') creators(
+    @Req() r: UserRequest,
+    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
+    @Query('campaignId', new ParseUUIDPipe({ optional: true })) campaignId?: string,
+    @Query('platform') platform?: string,
+  ) {
+    return this.business.creators(r.user.id, productId, campaignId, parse(CampaignPlatformSchema.optional(), platform));
   }
   @Get('brand/campaigns') @Roles('brand') campaigns(@Req() r: UserRequest) {
     return this.business.campaigns(r.user.id);
@@ -86,7 +93,7 @@ export class BusinessController {
   ) {
     const result = await this.business.createCampaign(r.user.id, body, idempotencyKey(key));
     const campaign: any = await this.business.campaigns(r.user.id, result.id);
-    if (result.created && campaign.status === 'active' && campaign.type !== 'classic') {
+    if (result.created && campaign.autoGenerateScript && campaign.status === 'active' && campaign.type !== 'classic') {
       try {
         await this.generation.enqueue(
           r.user.id,
@@ -108,7 +115,7 @@ export class BusinessController {
   ) {
     const previous: any = await this.business.campaigns(r.user.id, id);
     const result: any = await this.business.updateCampaign(r.user.id, id, body);
-    if (previous.status === 'draft' && result.status === 'active' && result.type !== 'classic') {
+    if (previous.status === 'draft' && result.autoGenerateScript && result.status === 'active' && result.type !== 'classic') {
       try {
         await this.generation.enqueue(
           r.user.id,
@@ -120,6 +127,14 @@ export class BusinessController {
       }
     }
     return result;
+  }
+  @Post('brand/campaigns/:id/ai-invitations') @Roles('brand') inviteAiCreator(
+    @Req() r: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const { influencerId } = parse(z.object({ influencerId: z.uuid() }).strict(), body);
+    return this.business.inviteAiCreator(r.user.id, id, influencerId);
   }
   @Get('creator/requests') @Roles('creator') requests(@Req() r: UserRequest) {
     return this.business.creatorRequests(r.user.id);

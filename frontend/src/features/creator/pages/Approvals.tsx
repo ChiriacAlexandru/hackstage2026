@@ -1,3 +1,4 @@
+import { studioApi, videoFileUrl } from '../../brand/ai-studio/api';
 import { useState } from 'react';
 import { Check, Clock, FileText, Image as ImageIcon, Mic, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,6 +12,20 @@ const reasons = ['Text nerealist / promisiuni false', 'Nu seamănă cu mine', 'V
 
 export default function Approvals() {
   const r = useResource<Approval[]>(creatorApi.getApprovals, []);
+  const videos = useResource(studioApi.videoReviews, []);
+  const [videoBusy, setVideoBusy] = useState(false);
+
+  async function decideVideo(id: string, decision: 'approved' | 'rejected') {
+    setVideoBusy(true);
+    try {
+      await studioApi.decideVideo(id, decision);
+      videos.setData((items) => items.filter((video) => video.id !== id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Decizia nu a putut fi salvată.');
+    } finally {
+      setVideoBusy(false);
+    }
+  }
   const [approve, setApprove] = useState<Approval>();
   const [reject, setReject] = useState<Approval>();
   const [checked, setChecked] = useState(false);
@@ -39,6 +54,22 @@ export default function Approvals() {
   return (
     <>
       <PageHeader title="Scenarii în așteptarea aprobării" description="Aprobă versiunea exactă a scenariului înainte de producție. Această aprobare nu autorizează publicarea unui videoclip final." />
+      <section className="mb-6 space-y-3" aria-label="Videoclipuri finale">
+        <h2 className="text-h2">Videoclipuri finale de aprobat</h2>
+        <ResourceView {...videos}>
+          {!videos.data.length && <p>Nu ai videoclipuri finale în așteptare.</p>}
+          {videos.data.map((video) => (
+            <Card key={video.id} className="space-y-3">
+              <h3>{video.campaign}</h3>
+              <video src={videoFileUrl(video.id)} controls controlsList="nodownload" playsInline className="max-h-96" aria-label="Videoclip de aprobat" />
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={videoBusy} onClick={() => void decideVideo(video.id, 'approved')}>Aprobă videoclipul</Button>
+                <Button disabled={videoBusy} variant="danger" onClick={() => void decideVideo(video.id, 'rejected')}>Respinge videoclipul</Button>
+              </div>
+            </Card>
+          ))}
+        </ResourceView>
+      </section>
       {msg && <Notice className="mb-4">{msg}</Notice>}
       <ResourceView {...r}>
         {r.data.length === 0 ? <EmptyState title="Nicio reclamă de aprobat" description="Când un brand generează o reclamă pe baza unei licențe active, o vei vedea aici." action={<LinkButton to="/creator/creatives">Vezi istoricul</LinkButton>} /> : (

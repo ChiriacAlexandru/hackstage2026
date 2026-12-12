@@ -1,10 +1,9 @@
 import { RequireAuth } from '@/core/session';
+import { BRAND_STUDIO_PATH } from '@/config/app';
 import { Navigate, type RouteObject } from 'react-router-dom';
-import { DashboardLayout } from '@/shared/layout/DashboardLayout';
-import { brandNav } from '@/shared/layout/nav';
+import { BrandStudioLayout } from './BrandStudioLayout';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import Onboarding from './pages/Onboarding';
-import Dashboard from '@/shared/layout/AccountDashboard';
 import LiveMarketplace from '@/features/public/pages/LiveMarketplace';
 import Matching from './pages/Matching';
 import Products from './pages/Products';
@@ -25,10 +24,10 @@ export const brandRoutes: RouteObject[] = [{ element: <RequireAuth role="brand" 
   { path: '/brand/onboarding', element: <Onboarding /> },
   {
     path: '/brand',
-    element: <DashboardLayout role="brand" nav={brandNav} areaLabel="Navigare brand" />,
+    element: <BrandStudioLayout />,
     children: [
-      { index: true, element: <Navigate to="dashboard" replace /> },
-      { path: 'dashboard', element: <Dashboard /> },
+      { index: true, element: <Navigate to={BRAND_STUDIO_PATH} replace /> },
+      { path: 'dashboard', element: <Navigate to={BRAND_STUDIO_PATH} replace /> },
       { path: 'notifications', element: <NotificationsPage audience="brand" /> },
       { path: 'discover', element: <LiveMarketplace /> },
       { path: 'matching', element: <Matching /> },

@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 export const uuid = z.string().uuid();
 const text = (max = 500) => z.string().trim().max(max);
-const platforms = z.enum(['instagram', 'tiktok', 'youtube', 'facebook']);
+export const CampaignPlatformSchema = z.enum(['instagram', 'tiktok', 'youtube', 'facebook']);
 export const ProductSchema = z
   .object({
     name: text(160).min(1),
@@ -12,8 +12,8 @@ export const ProductSchema = z
     url: text(2000)
       .refine((v) => !v || /^https?:\/\//i.test(v), 'URL must use http(s)')
       .default(''),
-    imageUrl: text(2000)
-      .refine((v) => !v || /^https?:\/\//i.test(v), 'Image URL must use http(s)')
+    imageUrl: text(2800000)
+      .refine((v) => !v || /^https?:\/\//i.test(v) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v), 'Imagine nevalidă')
       .default(''),
     description: text(6000).default(''),
     keyBenefits: z.array(text(500)).max(30).default([]),
@@ -31,7 +31,7 @@ export const CampaignFields = z
     budget: z.number().min(500).max(999999999),
     startDate: z.string().date(),
     endDate: z.string().date(),
-    channels: z.array(platforms).min(1).max(4),
+    channels: z.array(CampaignPlatformSchema).min(1).max(4),
     brief: text(10000).min(15),
     targetAudience: text(3000),
     deliverables: z.array(text(500)).max(30),
@@ -57,7 +57,7 @@ export const CampaignFields = z
     restrictions: text(3000).default(''),
   })
   .strict();
-export const CampaignSchema = CampaignFields.refine(
+export const CampaignSchema = CampaignFields.extend({ autoGenerateScript: z.boolean().optional() }).refine(
   (v) => v.endDate >= v.startDate,
   'End date must follow start date',
 ).refine(

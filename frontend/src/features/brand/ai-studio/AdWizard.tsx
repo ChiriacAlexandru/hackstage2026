@@ -1,295 +1,830 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Send, Sparkles } from 'lucide-react';
-import { fmtNum } from '@/config/app';
-import { Avatar, Button, LinkButton } from '@/shared/components';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Check, Pencil, RotateCcw, Sparkles } from 'lucide-react';
+import { Button } from '@/shared/components';
 import { cn } from '@/shared/components/cn';
+import type { ResourceStatus } from '@/shared/hooks/useResource';
+import { ApiError } from '@/features/public/api/client';
 import { brandApi } from '../api/client';
-import type { BrandCampaign, BrandInfluencer, BrandProduct, Platform } from '../api/types';
-import { platformLabel } from '../pages/_shared';
-import { studioApi, type AdvertisementScript } from './api';
+import type {
+  BrandCampaign,
+  BrandInfluencer,
+  BrandProduct,
+  CampaignCreate,
+  CampaignCreativeBrief,
+} from '../api/types';
+import { studioApi, type Eligibility, type ScriptDetail, type VideoJob } from './api';
+import { CreatorChoices, DirectionChoices, ProductChoices, StudioLook } from './GuidedChoices';
+import { ConsentPanel, ReviewSummary, ScriptPage, StoryFields, VideoStage } from './GuidedStory';
+import {
+  campaignDraftKey,
+  creativeBrief,
+  draftSignature,
+  loadDraft,
+  newDraft,
+  useStudioDraft,
+} from './guided-draft';
+import { StudioMotion } from './StudioMotion';
+import { QuickProduct } from './QuickProduct';
 import './ad-wizard.css';
 
-const STEPS = ['Produs', 'Creator', 'Reclama', 'Rezumat'] as const;
-const OBJECTIVES: BrandCampaign['objective'][] = ['Lansare produs', 'Awareness', 'Conversii', 'Retargeting'];
-const TONES = ['Prietenos', 'Energic', 'Elegant', 'Amuzant', 'Autentic'];
-const DURATIONS = [15, 30, 45];
-const PLATFORMS: Platform[] = ['instagram', 'tiktok', 'youtube', 'facebook'];
-const LOADING_LINES = ['Citim brief-ul…', 'Alegem unghiul creativ…', 'Scriem scenele…', 'Potrivim tonul creatorului…', 'Punem la punct ultimele detalii…'];
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const errText = (e: unknown) => (e instanceof Error ? e.message : 'Ceva nu a mers. Încearcă din nou.');
+const STEPS = [
+  {
+    label: 'Produs',
+    title: 'Ce vrei să promovezi?',
+    description: 'Alege un produs sau pornește de la o campanie existentă.',
+  },
+  {
+    label: 'Creator',
+    title: 'Cine spune povestea?',
+    description: 'Alege creatorul care se potrivește produsului și publicului tău.',
+  },
+  {
+    label: 'Stil',
+    title: 'Cum vrei să se simtă reclama?',
+    description: 'Alege un stil și adaptează reclama la locul unde va fi văzută.',
+  },
+  {
+    label: 'Scenariu',
+    title: 'Ce vrei să transmită reclama?',
+    description:
+      'Spune-ne ce vrei să audă publicul. Vei putea modifica scenariul înainte de aprobare.',
+  },
+  {
+    label: 'Aprobare',
+    title: 'Totul e gata?',
+    description: 'Verifică detaliile înainte de a cere acordul creatorului.',
+  },
+  { label: 'Video', title: 'Reclama ta prinde viață', description: '' },
+] as const;
 
-type Phase = 'form' | 'sending' | 'generating' | 'done' | 'error';
+const loadingScript = (detail?: Pick<ScriptDetail, 'status'> | null) =>
+  detail?.status === 'PENDING' || detail?.status === 'GENERATING';
+const usableScript = (detail?: Pick<ScriptDetail, 'status'> | null) =>
+  detail?.status === 'READY' || detail?.status === 'EDITED';
+const errorMessage = (cause: unknown, fallback: string) =>
+  cause instanceof ApiError &&
+  (cause.status === undefined || (cause.status < 500 && cause.status !== 422)) &&
+  cause.message
+    ? cause.message
+    : fallback;
 
-export function AdWizard({ products, creators, onSwitchPro }: { products: BrandProduct[]; creators: BrandInfluencer[]; onSwitchPro: (campaignId?: string, productId?: string) => void }) {
-  const [step, setStep] = useState(0);
-  const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
-  const [phase, setPhase] = useState<Phase>('form');
-  const [productId, setProductId] = useState(products[0]?.id ?? '');
-  const [creatorId, setCreatorId] = useState('');
-  const [objective, setObjective] = useState<BrandCampaign['objective']>('Lansare produs');
-  const [platform, setPlatform] = useState<Platform>('instagram');
-  const [tone, setTone] = useState('Prietenos');
-  const [duration, setDuration] = useState(15);
-  const [brief, setBrief] = useState('');
-  const [cta, setCta] = useState('');
-  const [budget, setBudget] = useState('500');
+type Props = {
+  accountId: string;
+  state: ReturnType<typeof useStudioDraft>;
+  visible: boolean;
+  deepLinkedCreator: string;
+  products: BrandProduct[];
+  campaigns: BrandCampaign[];
+  campaignsStatus: ResourceStatus;
+  campaignsError?: string;
+  reloadCampaigns: () => void;
+  onProduct: (product: BrandProduct) => void;
+  onCampaign: (campaign: BrandCampaign) => void;
+  onVideo: () => void;
+};
+
+export function AdWizard({
+  accountId,
+  state,
+  visible,
+  deepLinkedCreator,
+  products,
+  campaigns,
+  campaignsStatus,
+  campaignsError,
+  reloadCampaigns,
+  onProduct,
+  onCampaign,
+  onVideo,
+}: Props) {
+  const { draft, current, update } = state;
+  const step = draft.step;
+  const product = products.find((item) => item.id === draft.productId);
+  const campaign = campaigns.find((item) => item.id === draft.campaignId);
+  const connection = campaign?.creators.find(
+    (item) => item.id === draft.creatorId && item.role === 'Licență AI',
+  );
+  const collaborationId = draft.collaborationId || connection?.collaborationId || '';
+  const [direction, setDirection] = useState('forward');
+  const [busy, setBusy] = useState('');
+  const action = useRef('');
   const [error, setError] = useState('');
-  const [fieldErr, setFieldErr] = useState('');
-  const [script, setScript] = useState<AdvertisementScript | null>(null);
-  const [campaignId, setCampaignId] = useState('');
-  const [lineIx, setLineIx] = useState(0);
-  const campaignKey = useRef(crypto.randomUUID());
-  const scriptKey = useRef(crypto.randomUUID());
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const [invalid, setInvalid] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
+  const focusStep = useRef(false);
+  const [sent, setSent] = useState(false);
+  const [editScript, setEditScript] = useState(false);
+  const [addProduct, setAddProduct] = useState(false);
+  const showNewProduct = step === 0 && (addProduct || products.length === 0);
 
-  const product = products.find((p) => p.id === productId);
-  const creator = creators.find((c) => c.id === creatorId);
-  const aiCreators = useMemo(() => [...creators].sort((a, b) => Number(b.aiLicensingAvailable) - Number(a.aiLicensingAvailable) || (b.matchScore ?? 0) - (a.matchScore ?? 0)), [creators]);
+  const go = (to: number) => {
+    setDirection(to > step ? 'forward' : 'backward');
+    setError('');
+    setInvalid(false);
+    setSent(false);
+    focusStep.current = true;
+    update({ step: to });
+  };
+  useEffect(() => {
+    if (visible && focusStep.current) {
+      focusStep.current = false;
+      titleRef.current?.focus();
+    }
+  }, [step, visible]);
+
+  const [creatorResponse, setCreatorResponse] = useState<{
+    key: string;
+    list?: BrandInfluencer[];
+    error?: string;
+  }>();
+  const [creatorRefresh, setCreatorRefresh] = useState(0);
+  const { productId, campaignId, creatorId, platform, scriptId } = draft;
+  const creatorKey = JSON.stringify([productId, campaignId, platform, creatorRefresh]);
+  const creators = creatorResponse?.key === creatorKey ? creatorResponse.list || [] : [];
+  const creatorStatus = !productId
+    ? 'success'
+    : creatorResponse?.key !== creatorKey
+      ? 'loading'
+      : creatorResponse.error
+        ? 'error'
+        : 'success';
+  const creator = creators.find((item) => item.id === creatorId);
 
   useEffect(() => {
-    if (phase !== 'generating') return;
-    const t = setInterval(() => setLineIx((i) => (i + 1) % LOADING_LINES.length), 3200);
-    return () => clearInterval(t);
-  }, [phase]);
+    if (!productId || !visible) return;
+    let active = true;
+    void brandApi
+      .getInfluencers({ productId, campaignId: campaignId || undefined, platform })
+      .then((list) => {
+        if (active) setCreatorResponse({ key: creatorKey, list });
+      })
+      .catch((cause) => {
+        if (active)
+          setCreatorResponse({
+            key: creatorKey,
+            error: errorMessage(cause, 'Nu am putut încărca lista creatorilor.'),
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [campaignId, creatorKey, platform, productId, visible]);
 
-  const go = (to: number) => { setDir(to > step ? 'fwd' : 'back'); setStep(to); setFieldErr(''); };
+  const scriptScope = JSON.stringify([campaignId, creatorId]);
+  const [scriptRead, setScriptRead] = useState<{
+    scope: string;
+    value?: ScriptDetail | null;
+    error?: string;
+  }>();
+  const [scriptRefresh, setScriptRefresh] = useState(0);
+  const [productionRefresh, setProductionRefresh] = useState(0);
+  const detail =
+    scriptRead?.scope === scriptScope && (!scriptId || scriptRead.value?.id === scriptId)
+      ? scriptRead.value
+      : undefined;
+  const scriptError = scriptRead?.scope === scriptScope ? scriptRead.error : undefined;
+  const readingScript = visible && step >= 3 && !!campaignId;
+
+  useEffect(() => {
+    if (!readingScript || !productId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let id = scriptId;
+    async function read() {
+      try {
+        if (!id) {
+          const candidates = (await studioApi.list(productId)).filter(
+            (item) => item.campaignId === campaignId,
+          );
+          const bound =
+            collaborationId &&
+            candidates.find(
+              (item) => item.collaborationId === collaborationId && usableScript(item),
+            );
+          id = (bound || candidates.find((item) => !item.collaborationId))?.id || '';
+        }
+        const value = id ? await studioApi.get(id) : null;
+        if (!active) return;
+        setScriptRead({ scope: scriptScope, value });
+        if (loadingScript(value)) timer = setTimeout(() => void read(), 2000);
+      } catch (cause) {
+        if (!active) return;
+        if (cause instanceof ApiError && cause.status === 404 && id) {
+          if (current.current.scriptId === id)
+            update({ scriptId: '', confirmed: undefined, edits: undefined });
+          id = '';
+        }
+        setScriptRead({
+          scope: scriptScope,
+          error: errorMessage(cause, 'Nu am putut verifica scenariul.'),
+        });
+        timer = setTimeout(() => void read(), 5000);
+      }
+    }
+    void read();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    campaignId,
+    collaborationId,
+    current,
+    productId,
+    readingScript,
+    scriptId,
+    scriptRefresh,
+    scriptScope,
+    update,
+  ]);
+
+  const version = detail?.version;
+  const detailId = detail?.id;
+  const productionKey = JSON.stringify([detailId, version, collaborationId]);
+  const [production, setProduction] = useState<{
+    key: string;
+    eligibility?: Eligibility;
+    job?: VideoJob | null;
+    error?: string;
+  }>();
+  const eligibility = production?.key === productionKey ? production.eligibility || null : null;
+  const job = production?.key === productionKey ? production.job || null : null;
+  const statusError = production?.key === productionKey ? production.error : undefined;
+  const observing = visible && step >= 4 && usableScript(detail);
+
+  useEffect(() => {
+    if (!observing || !detailId || !version || !collaborationId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function read() {
+      const [permission, video] = await Promise.allSettled([
+        studioApi.eligibility(detailId!, collaborationId, version),
+        studioApi.videoStatus(detailId!, collaborationId, version!),
+      ]);
+      if (!active) return;
+      if (
+        permission.status === 'rejected' &&
+        permission.reason instanceof ApiError &&
+        permission.reason.status === 409
+      ) {
+        setScriptRefresh((value) => value + 1);
+      }
+      setProduction((previous) => ({
+        key: productionKey,
+        eligibility: permission.status === 'fulfilled' ? permission.value : undefined,
+        job:
+          video.status === 'fulfilled'
+            ? video.value.job
+            : previous?.key === productionKey
+              ? previous.job
+              : null,
+        error:
+          permission.status === 'rejected' || video.status === 'rejected'
+            ? 'Nu am putut actualiza starea. Verificăm din nou în câteva secunde.'
+            : undefined,
+      }));
+      const running =
+        video.status === 'fulfilled' &&
+        video.value.job &&
+        !['READY', 'FAILED'].includes(video.value.job.status);
+      timer = setTimeout(() => void read(), running ? 1800 : 5000);
+    }
+    void read();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [collaborationId, detailId, observing, productionKey, productionRefresh, version]);
+
+  const fields = product ? creativeBrief(draft, product, campaign) : null;
+  const changedBrief =
+    campaign && fields
+      ? Object.entries(fields).some(
+          ([field, value]) =>
+            JSON.stringify(value) !==
+            JSON.stringify(campaign[field as keyof CampaignCreativeBrief]),
+        )
+      : false;
+  const ready = usableScript(detail) && !!detail?.content;
+  const signature = draftSignature(draft);
+  const confirmed =
+    !!detail &&
+    draft.confirmed?.id === detail.id &&
+    draft.confirmed.version === detail.version &&
+    draft.confirmed.brief === signature;
+  const editedDialogue =
+    detail && draft.edits?.id === detail.id && draft.edits.version === detail.version
+      ? draft.edits.dialogue
+      : undefined;
+
+  const run = async (label: string, fallback: string, fn: () => Promise<void>) => {
+    if (action.current) return;
+    action.current = label;
+    setBusy(label);
+    setError('');
+    try {
+      await fn();
+    } catch (cause) {
+      setError(errorMessage(cause, fallback));
+    } finally {
+      action.current = '';
+      setBusy('');
+    }
+  };
+
+  const selectSource = (selectedProduct: BrandProduct, selectedCampaign?: BrandCampaign) => {
+    if (draft.productId === selectedProduct.id && draft.campaignId === (selectedCampaign?.id || ''))
+      return;
+    setError('');
+    setInvalid(false);
+    setSent(false);
+    setEditScript(false);
+    const saved = selectedCampaign && loadDraft(campaignDraftKey(accountId, selectedCampaign.id));
+    if (saved && saved.campaignId !== draft.campaignId) {
+      setDirection('forward');
+      focusStep.current = saved.step !== 0;
+      update(() => saved);
+    } else {
+      update(() => newDraft(selectedProduct, selectedCampaign, deepLinkedCreator));
+    }
+  };
+
+  const chooseCreator = (id: string) => {
+    setError('');
+    setSent(false);
+    update({
+      creatorId: id,
+      collaborationId: '',
+      scriptId: '',
+      confirmed: undefined,
+      edits: undefined,
+      scriptRequest: undefined,
+    });
+  };
+
   const next = () => {
-    if (step === 0 && !product) return setFieldErr('Alege un produs ca să continui.');
-    if (step === 1 && !creator) return setFieldErr('Alege un creator ca să continui.');
-    if (step === 2) {
-      if (brief.trim().length < 15) return setFieldErr('Spune pe scurt ce vrei să transmită reclama (minim 15 caractere).');
-      if (Number(budget) < 500) return setFieldErr('Bugetul minim este 500 RON.');
+    if (!product) {
+      setError('Alege un produs sau o campanie pentru a continua.');
+      return;
+    }
+    if (step === 1 && !creator?.aiLicensingAvailable) {
+      setError('Alege un creator disponibil pentru reclame.');
+      return;
     }
     go(step + 1);
   };
 
-  const launch = async () => {
-    if (!product || !creator) return;
-    setError('');
-    try {
-      let id = campaignId;
-      if (!id) {
-        setPhase('sending');
-        const [created] = await Promise.all([
-          brandApi.createCampaign({
-            name: `${product.name} · ${creator.name}`.slice(0, 80),
-            productId: product.id, productName: product.name, objective, type: 'ai_ads', status: 'active',
-            budget: Number(budget), startDate: new Date().toISOString().slice(0, 10),
-            endDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
-            channels: [platform], brief: brief.trim(), targetAudience: product.targetAudience || '', deliverables: [],
-            creators: [{ id: creator.id, name: creator.name, handle: creator.handle, role: 'Licență AI', status: 'pending', fee: creator.startingRate }],
-            language: 'ro', durationSeconds: duration, aspectRatio: '9:16', tone, visualStyle: 'Realistic UGC', callToAction: cta.trim(), requirements: '', restrictions: '',
-          }, campaignKey.current),
-          wait(2300), // let the envelope finish its trip
-        ]);
-        id = created.id; setCampaignId(id);
-      }
-      if (!alive.current) return;
-      setPhase('generating');
-      const { id: scriptId } = await studioApi.generate({ campaignId: id, productId: product.id, collaborationId: null }, scriptKey.current);
-      const started = Date.now();
-      for (;;) {
-        await wait(2000);
-        if (!alive.current) return;
-        const d = await studioApi.get(scriptId);
-        if (d.status === 'READY' || d.status === 'EDITED') { setScript(d.content); setPhase('done'); return; }
-        if (d.status === 'FAILED' || d.status === 'OUTDATED') throw new Error('Generarea nu a reușit. Încearcă din nou.');
-        if (Date.now() - started > 5 * 60000) throw new Error('Generarea scenariului durează mai mult decât de obicei. Verifică mai târziu în modul profesional.');
-      }
-    } catch (e) {
-      if (!alive.current) return;
-      setError(errText(e)); setPhase('error');
+  const generateScript = (regenerate = false) => {
+    if (!product || !fields) return;
+    if (fields.brief.length < 15) {
+      setInvalid(true);
+      setError('Scrie un mesaj principal de cel puțin 15 caractere.');
+      return;
     }
+    if ((fields.requirements?.length ?? 0) > 3000) {
+      setError('Scurtează beneficiile sau indicațiile la cel mult 3.000 de caractere în total.');
+      return;
+    }
+    void run('script', 'Nu am putut porni generarea scenariului. Încearcă din nou.', async () => {
+      let id = campaignId;
+      let created = campaign;
+      if (!id) {
+        const today = new Date();
+        const payload: CampaignCreate = {
+          ...fields,
+          name: product.name.length >= 3 ? product.name : `Reclamă pentru ${product.name}`,
+          productId: product.id,
+          productName: product.name,
+          type: 'ai_ads',
+          status: 'draft',
+          objective: 'Lansare produs',
+          budget: Math.max(500, creator?.aiLicensingRate || 0),
+          startDate: today.toISOString().slice(0, 10),
+          endDate: new Date(today.getTime() + 30 * 86400000).toISOString().slice(0, 10),
+          deliverables: [],
+          creators: [],
+          restrictions: '',
+          autoGenerateScript: false,
+        };
+        const creation = current.current.creation || { key: crypto.randomUUID(), payload };
+        update({ creation });
+        created = await brandApi.createCampaign(creation.payload, creation.key);
+        id = created.id;
+        update({ campaignId: id, creation: undefined });
+        onCampaign(created);
+      }
+      if (
+        created &&
+        Object.entries(fields).some(
+          ([field, value]) =>
+            JSON.stringify(value) !==
+            JSON.stringify(created![field as keyof CampaignCreativeBrief]),
+        )
+      ) {
+        onCampaign(await brandApi.updateCreativeBrief(id, fields));
+      }
+      const reference =
+        regenerate && detail
+          ? { scriptId: detail.id, version: detail.version }
+          : { scriptId: '', version: 0 };
+      const pending = current.current.scriptRequest;
+      const request =
+        pending && pending.scriptId === reference.scriptId && pending.version === reference.version
+          ? pending
+          : { ...reference, key: crypto.randomUUID() };
+      update({ scriptRequest: request });
+      const result = reference.scriptId
+        ? await studioApi.regenerate(reference.scriptId, reference.version, '', false, request.key)
+        : await studioApi.generate(
+            { campaignId: id, productId: product.id, collaborationId: null },
+            request.key,
+          );
+      setScriptRead(undefined);
+      setEditScript(false);
+      update({
+        scriptId: result.id,
+        scriptRequest: undefined,
+        confirmed: undefined,
+        edits: undefined,
+      });
+      setScriptRefresh((value) => value + 1);
+    });
   };
 
-  const reset = () => { setPhase('form'); setStep(0); setScript(null); setCampaignId(''); setBrief(''); setCta(''); campaignKey.current = crypto.randomUUID(); scriptKey.current = crypto.randomUUID(); };
+  const confirmScript = () => {
+    if (!ready || !detail?.content || changedBrief) return;
+    void run('confirm', 'Nu am putut salva scenariul. Încearcă din nou.', async () => {
+      let saved = detail;
+      if (editedDialogue) {
+        const scenes = detail.content!.scenes.map((scene, index) => {
+          const dialogue = editedDialogue[index]?.trim() || '';
+          return dialogue === scene.dialogue
+            ? scene
+            : { ...scene, dialogue, audioScript: dialogue };
+        });
+        if (
+          scenes.some((scene, index) => scene.dialogue !== detail.content!.scenes[index].dialogue)
+        ) {
+          saved = await studioApi.save(detail.id, detail.version, { scenes });
+          setScriptRead({ scope: scriptScope, value: saved });
+        }
+      }
+      update({
+        scriptId: saved.id,
+        confirmed: { id: saved.id, version: saved.version, brief: signature },
+        edits: undefined,
+      });
+      setEditScript(false);
+      go(4);
+    });
+  };
 
-  if (phase === 'sending') return (
-    <Stage tone="wait" key="sending">
-      <Envelope to={creator?.name ?? 'creator'} />
-      <h2 className="aw-h">Trimitem invitația către {creator?.name}</h2>
-      <p className="aw-sub" role="status">Creatorul primește campania și poate accepta colaborarea.</p>
-    </Stage>
+  const requestApproval = () => {
+    if (!campaignId || !creatorId || !detail || !confirmed) return;
+    void run('consent', 'Nu am putut trimite cererea. Încearcă din nou.', async () => {
+      const id =
+        collaborationId && campaign?.status !== 'draft'
+          ? collaborationId
+          : (await brandApi.inviteAiCreator(campaignId, creatorId)).collaborationId;
+      update({ collaborationId: id });
+      if (campaign?.status === 'draft') {
+        onCampaign({ ...campaign, status: 'active' });
+        void brandApi
+          .getCampaign(campaignId)
+          .then(onCampaign)
+          .catch(() => undefined);
+      }
+      const result = await studioApi.requestApproval(detail.id, id, detail.version);
+      if (!result.approvalRequested && !result.allowed)
+        throw new Error('Cererea nu a fost salvată.');
+      setProduction({ key: JSON.stringify([detail.id, detail.version, id]), eligibility: result });
+      setSent(true);
+      setProductionRefresh((value) => value + 1);
+    });
+  };
+
+  const launch = () => {
+    if (!eligibility?.allowed || !detail || !collaborationId || !confirmed) return;
+    void run(
+      'video',
+      'Nu am putut porni producția video. Verifică disponibilitatea și încearcă din nou.',
+      async () => {
+        try {
+          const started = await studioApi.video(detail.id, collaborationId, detail.version);
+          setProduction({ key: productionKey, eligibility, job: started });
+          setProductionRefresh((value) => value + 1);
+          onVideo();
+          if (step !== 5) go(5);
+        } catch (cause) {
+          setProductionRefresh((value) => value + 1);
+          throw cause;
+        }
+      },
+    );
+  };
+
+  const reset = () => {
+    setEditScript(false);
+    go(0);
+    update(() => newDraft());
+  };
+  const scriptLoading =
+    loadingScript(detail) ||
+    busy === 'script' ||
+    (readingScript && detail === undefined && !scriptError);
+  const showScript = ready && !scriptLoading;
+  const currentStep = STEPS[step];
+  const isComplete = step === 5 && job?.status === 'READY' && eligibility?.allowed;
+  const storyInputs = (
+    <StoryFields draft={draft} invalid={invalid} disabled={!!busy} update={update} />
   );
-  if (phase === 'generating') return (
-    <Stage tone="wait" key="gen">
-      <HourglassArt />
-      <h2 className="aw-h">Ne gândim la reclama ta</h2>
-      <p className="aw-sub" role="status" aria-live="polite" key={lineIx}><span className="aw-line">{LOADING_LINES[lineIx]}</span></p>
-      <p className="aw-hint">De obicei durează sub un minut. Poți aștepta aici.</p>
-    </Stage>
-  );
-  if (phase === 'error') return (
-    <Stage tone="wait" key="err">
-      <div className="aw-badge aw-badge--err" aria-hidden>!</div>
-      <h2 className="aw-h">Nu am reușit</h2>
-      <p className="aw-sub" role="alert">{error}</p>
-      <div className="aw-actions aw-actions--center">
-        <Button onClick={() => void launch()}>Încearcă din nou</Button>
-        <Button variant="secondary" onClick={() => setPhase('form')}>Înapoi la pași</Button>
-      </div>
-    </Stage>
-  );
-  if (phase === 'done' && script) return (
-    <div className="aw-done">
-      <div className="aw-badge" aria-hidden><Check size={30} strokeWidth={3} /></div>
-      <h2 className="aw-h">Scenariul este gata</h2>
-      <p className="aw-sub">Invitația către {creator?.name} a fost trimisă. După acordul pentru imagine și voce și aprobarea scenariului, poți genera videoclipul în modul profesional.</p>
-      <article className="aw-script">
-        <header>
-          <p className="aw-eyebrow">{script.platform} · {script.durationSeconds}s · {script.aspectRatio}</p>
-          <h3>{script.title}</h3>
-          <p className="aw-hook">„{script.hook}”</p>
-          <p>{script.summary}</p>
-        </header>
-        <ol className="aw-scenes">
-          {script.scenes.map((s, i) => (
-            <li key={s.sceneNumber} style={{ ['--i' as string]: i }}>
-              <span className="aw-t">{Math.round(s.startSecond)}–{Math.round(s.endSecond)}s</span>
-              <div><strong>Scena {s.sceneNumber}</strong><p>{s.description}</p>{s.dialogue && <q>{s.dialogue}</q>}</div>
-            </li>
-          ))}
-        </ol>
-        <footer><span>Îndemn la acțiune</span><strong>{script.callToAction}</strong></footer>
-      </article>
-      <div className="aw-actions aw-actions--center">
-        <Button icon={<Sparkles size={18} />} onClick={() => onSwitchPro(campaignId, productId)}>Editează în modul profesional</Button>
-        <LinkButton variant="secondary" to={`/brand/campaigns/${campaignId}`}>Vezi campania</LinkButton>
-        <Button variant="ghost" onClick={reset}>Creează altă reclamă</Button>
-      </div>
-    </div>
-  );
+  let content: ReactNode;
+
+  if (showNewProduct) {
+    content = (
+      <QuickProduct
+        onBack={products.length ? () => setAddProduct(false) : undefined}
+        onSave={(saved) => {
+          onProduct(saved);
+          setDirection('forward');
+          setAddProduct(false);
+          setError('');
+          focusStep.current = true;
+          update(() => ({ ...newDraft(saved, undefined, deepLinkedCreator), step: 1 }));
+        }}
+      />
+    );
+  } else if (step === 0) {
+    content = (
+      <ProductChoices
+        products={products}
+        campaigns={campaigns}
+        draft={draft}
+        status={campaignsStatus}
+        error={campaignsError}
+        reload={reloadCampaigns}
+        select={selectSource}
+        addProduct={() => {
+          setError('');
+          setAddProduct(true);
+        }}
+      />
+    );
+  } else if (step === 1) {
+    content = (
+      <CreatorChoices
+        creators={creators}
+        creatorId={creatorId}
+        campaign={campaign}
+        status={creatorStatus}
+        error={creatorResponse?.error}
+        reload={() => setCreatorRefresh((value) => value + 1)}
+        select={chooseCreator}
+      />
+    );
+  } else if (step === 2) {
+    content = <DirectionChoices draft={draft} update={update} />;
+  } else if (step === 3) {
+    content = (
+      <>
+        {showScript && detail?.content ? (
+          <>
+            <ScriptPage
+              script={detail.content}
+              dialogue={
+                editScript || editedDialogue
+                  ? editedDialogue || detail.content.scenes.map((scene) => scene.dialogue)
+                  : undefined
+              }
+              onEdit={(dialogue) =>
+                update({ edits: { id: detail.id, version: detail.version, dialogue } })
+              }
+            />
+            <div className="studio-inline-actions">
+              <Button
+                tone="dark"
+                variant="secondary"
+                disabled={!!busy}
+                icon={<Pencil size={16} aria-hidden />}
+                onClick={() => setEditScript(true)}
+              >
+                Editează scenariul
+              </Button>
+              <Button
+                tone="dark"
+                variant="ghost"
+                disabled={!!busy}
+                icon={<RotateCcw size={16} aria-hidden />}
+                onClick={() => generateScript(true)}
+              >
+                Regenerează scenariul
+              </Button>
+            </div>
+            <details className="studio-details">
+              <summary>Modifică mesajul reclamei</summary>
+              {storyInputs}
+            </details>
+            {changedBrief && (
+              <p className="studio-note" role="status">
+                Actualizează scenariul pentru a include modificările.
+              </p>
+            )}
+          </>
+        ) : scriptLoading ? (
+          <div className="studio-script-wait" role="status" aria-live="polite">
+            <StudioMotion kind="document" />
+            <p>
+              {detail?.status === 'PENDING'
+                ? 'Scenariul a intrat în coadă.'
+                : detail?.status === 'GENERATING'
+                  ? 'Scriem scenariul…'
+                  : 'Pregătim scenariul…'}
+            </p>
+          </div>
+        ) : (
+          <>
+            {detail?.status === 'FAILED' && (
+              <p className="studio-error" role="alert">
+                Generarea scenariului a eșuat. Poți încerca din nou.
+              </p>
+            )}
+            {(detail?.status === 'OUTDATED' || (changedBrief && ready)) && (
+              <p className="studio-note" role="status">
+                Actualizează scenariul pentru a include modificările.
+              </p>
+            )}
+            {storyInputs}
+          </>
+        )}
+      </>
+    );
+  } else if (step === 4) {
+    content =
+      showScript && !changedBrief && confirmed && detail?.content ? (
+        <>
+          <ReviewSummary
+            draft={draft}
+            product={product}
+            creator={creator}
+            campaign={campaign}
+            script={detail.content}
+          />
+          <ConsentPanel
+            eligibility={eligibility}
+            collaborationId={campaign?.status === 'draft' ? '' : collaborationId}
+            campaignId={campaignId}
+            job={job}
+            busy={busy}
+            sent={sent}
+            onRequest={requestApproval}
+            onVideo={launch}
+            onCreator={() => go(1)}
+            onStory={() => go(3)}
+            onOpenVideo={() => go(5)}
+          />
+        </>
+      ) : (
+        <div className="studio-script-wait">
+          <StudioMotion kind="document" />
+          {scriptLoading ? (
+            <p role="status">Verificăm scenariul…</p>
+          ) : (
+            <>
+              <p>Confirmă versiunea curentă a scenariului ca să continui.</p>
+              <Button tone="dark" onClick={() => go(3)}>
+                Vezi scenariul
+              </Button>
+            </>
+          )}
+        </div>
+      );
+  } else {
+    content = (
+      <VideoStage
+        job={job}
+        eligibility={eligibility}
+        transcript={detail?.content?.script}
+        busy={busy}
+        onRetry={launch}
+        onReview={() => go(4)}
+        onRevise={() => {
+          setEditScript(true);
+          go(3);
+        }}
+      />
+    );
+  }
 
   return (
-    <div className="aw">
-      <ol className="aw-rail" aria-label="Pașii reclamei">
-        {STEPS.map((s, i) => (
-          <li key={s} className={cn(i < step && 'is-done', i === step && 'is-now')} aria-current={i === step ? 'step' : undefined}>
-            <span className="aw-dot">{i < step ? <Check size={14} strokeWidth={3} /> : i + 1}</span><span className="aw-lbl">{s}</span>
+    <div className="studio-wizard">
+      <ol className="studio-progress" aria-label="Pașii reclamei">
+        {STEPS.map((item, index) => (
+          <li
+            key={item.label}
+            aria-current={index === step ? 'step' : undefined}
+            data-done={index < step}
+          >
+            <span className="studio-progress-dot" aria-hidden>
+              {index < step ? <Check size={13} strokeWidth={2.5} /> : index + 1}
+            </span>
+            <span>{item.label}</span>
           </li>
         ))}
-        <i className="aw-fill" style={{ ['--p' as string]: step / (STEPS.length - 1) }} aria-hidden />
       </ol>
-
-      <div className="aw-stage">
-        <div key={step} className={`aw-panel aw-in-${dir}`}>
-          {step === 0 && (<>
-            <h2 className="aw-h">Ce vrei să promovezi?</h2>
-            <div className="aw-grid">
-              {products.map((p) => (
-                <button key={p.id} type="button" aria-pressed={p.id === productId} onClick={() => setProductId(p.id)} className="aw-choice">
-                  <span className="aw-ph">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : <Sparkles aria-hidden />}</span>
-                  <strong>{p.name}</strong><small>{p.category}</small>
-                  <span className="aw-tick" aria-hidden><Check size={14} strokeWidth={3} /></span>
-                </button>
-              ))}
+      <div className={cn('studio-stage', step < 3 && 'studio-stage-split')} data-step={step + 1}>
+        <section
+          key={step}
+          data-direction={direction}
+          className="studio-panel"
+          aria-labelledby={headingId}
+        >
+          <div className="studio-step-head">
+            <span className="studio-step-index">
+              Pasul {step + 1} din {STEPS.length}
+            </span>
+            <h2 id={headingId} ref={titleRef} tabIndex={-1}>
+              {isComplete ? 'Reclama ta este gata' : currentStep.title}
+            </h2>
+            {showNewProduct ? (
+              <p>Adaugă produsul, apoi alege influencerul pentru videoclip.</p>
+            ) : (
+              currentStep.description && <p>{currentStep.description}</p>
+            )}
+          </div>
+          {draft.productId && !product && step > 0 ? (
+            <p className="studio-error" role="alert">
+              Produsul selectat nu mai este disponibil. Alege alt produs.
+            </p>
+          ) : (
+            content
+          )}
+          {(error || scriptError || statusError) && (
+            <p className="studio-error" role={error ? 'alert' : 'status'}>
+              {error || scriptError || statusError}
+            </p>
+          )}
+          {!showNewProduct && (
+            <div className="studio-navigation">
+              {step > 0 && (
+                <Button
+                  tone="dark"
+                  variant="ghost"
+                  disabled={!!busy}
+                  icon={<ArrowLeft size={17} aria-hidden />}
+                  onClick={() => go(product ? step - 1 : 0)}
+                >
+                  Înapoi
+                </Button>
+              )}
+              {step < 3 && (
+                <Button tone="dark" className="studio-next" onClick={next}>
+                  Continuă <ArrowRight size={17} aria-hidden />
+                </Button>
+              )}
+              {step === 3 &&
+                !scriptLoading &&
+                (showScript && !changedBrief ? (
+                  <Button
+                    tone="dark"
+                    className="studio-next"
+                    loading={busy === 'confirm'}
+                    icon={<Check size={17} aria-hidden />}
+                    onClick={confirmScript}
+                  >
+                    Confirmă scenariul
+                  </Button>
+                ) : (
+                  <Button
+                    tone="dark"
+                    className="studio-next"
+                    icon={<Sparkles size={17} aria-hidden />}
+                    onClick={() =>
+                      generateScript(detail?.status === 'FAILED' || detail?.status === 'OUTDATED')
+                    }
+                  >
+                    {detail?.status === 'FAILED'
+                      ? 'Reîncearcă generarea'
+                      : detail?.content
+                        ? 'Actualizează scenariul'
+                        : 'Generează scenariul'}
+                  </Button>
+                ))}
+              {step >= 4 && campaignId && (
+                <p className="studio-saved">
+                  <Check size={15} aria-hidden /> Progres salvat
+                </p>
+              )}
+              {isComplete && (
+                <Button tone="dark" variant="ghost" onClick={reset}>
+                  Creează altă reclamă
+                </Button>
+              )}
             </div>
-          </>)}
-          {step === 1 && (<>
-            <h2 className="aw-h">Cine să fie fața reclamei?</h2>
-            {!aiCreators.length && <p className="aw-sub">Nu există creatori disponibili momentan.</p>}
-            <div className="aw-grid">
-              {aiCreators.map((c) => (
-                <button key={c.id} type="button" disabled={!c.aiLicensingAvailable} aria-pressed={c.id === creatorId} onClick={() => setCreatorId(c.id)} className="aw-choice aw-creator">
-                  <Avatar name={c.name} size={56} />
-                  <strong>{c.name}</strong><small>@{c.handle.replace(/^@/, '')} · {fmtNum(c.followers)} urmăritori</small>
-                  {c.aiLicensingAvailable
-                    ? <em>{c.matchScore != null ? `Potrivire ${c.matchScore}%` : 'Disponibil pentru reclame AI'}</em>
-                    : <em className="is-off">Nu oferă licență AI</em>}
-                  <span className="aw-tick" aria-hidden><Check size={14} strokeWidth={3} /></span>
-                </button>
-              ))}
-            </div>
-          </>)}
-          {step === 2 && (<>
-            <h2 className="aw-h">Cum să arate reclama?</h2>
-            <div className="aw-form">
-              <Pills legend="Obiectiv" value={objective} options={OBJECTIVES.map((o) => [o, o])} onChange={(v) => setObjective(v as BrandCampaign['objective'])} />
-              <Pills legend="Unde apare" value={platform} options={PLATFORMS.map((p) => [p, platformLabel[p]])} onChange={(v) => setPlatform(v as Platform)} />
-              <Pills legend="Ton" value={tone} options={TONES.map((t) => [t, t])} onChange={setTone} />
-              <Pills legend="Durată" value={String(duration)} options={DURATIONS.map((d) => [String(d), `${d} secunde`])} onChange={(v) => setDuration(Number(v))} />
-              <label className="aw-field aw-wide"><span>Ce vrei să transmită reclama?</span>
-                <textarea rows={3} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="ex. Cremă de față pentru ten sensibil, accent pe hidratare și rezultate în 7 zile." /></label>
-              <label className="aw-field"><span>Îndemn la acțiune (opțional)</span>
-                <input value={cta} onChange={(e) => setCta(e.target.value)} placeholder="ex. Comandă acum" /></label>
-              <label className="aw-field"><span>Buget (RON)</span>
-                <input type="number" min={500} step={50} inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
-            </div>
-          </>)}
-          {step === 3 && (<>
-            <h2 className="aw-h">Totul arată bine?</h2>
-            <dl className="aw-sum">
-              <div><dt>Produs</dt><dd>{product?.name}</dd></div>
-              <div><dt>Creator</dt><dd>{creator?.name}</dd></div>
-              <div><dt>Obiectiv</dt><dd>{objective}</dd></div>
-              <div><dt>Platformă</dt><dd>{platformLabel[platform]} · {duration}s</dd></div>
-              <div><dt>Ton</dt><dd>{tone}</dd></div>
-              <div><dt>Buget</dt><dd>{budget} RON</dd></div>
-              <div className="aw-wide"><dt>Mesaj</dt><dd>{brief}</dd></div>
-            </dl>
-            <p className="aw-hint">La final, {creator?.name} primește invitația la campanie și generăm scenariul reclamei.</p>
-          </>)}
-          {fieldErr && <p className="aw-err" role="alert">{fieldErr}</p>}
-        </div>
+          )}
+        </section>
+        {step < 3 && <StudioLook product={product} draft={draft} creator={creator} />}
       </div>
-
-      <div className="aw-actions">
-        <Button variant="ghost" icon={<ArrowLeft size={18} />} disabled={step === 0} onClick={() => go(step - 1)}>Înapoi</Button>
-        {step < STEPS.length - 1
-          ? <Button onClick={next}>Continuă <ArrowRight size={18} aria-hidden /></Button>
-          : <Button icon={<Send size={18} />} onClick={() => void launch()}>Generează scenariul</Button>}
-      </div>
-      <button type="button" className="aw-pro" onClick={() => onSwitchPro()}>Vreau control complet → mod profesional</button>
-    </div>
-  );
-}
-
-function Stage({ children }: { children: React.ReactNode; tone?: string }) {
-  return <div className="aw-wait" aria-busy="true">{children}</div>;
-}
-
-function Pills({ legend, value, options, onChange }: { legend: string; value: string; options: Array<[string, string]>; onChange: (v: string) => void }) {
-  return (
-    <fieldset className="aw-pills"><legend>{legend}</legend>
-      <div>{options.map(([v, l]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{l}</button>)}</div>
-    </fieldset>
-  );
-}
-
-/** A letter folds shut, flies to the creator and lands: "your invitation is on its way". */
-function Envelope({ to }: { to: string }) {
-  return (
-    <div className="aw-env" role="img" aria-label={`Invitație trimisă către ${to}`}>
-      <svg viewBox="0 0 220 120" width="260" aria-hidden>
-        <g className="aw-env__fly">
-          <rect className="aw-env__letter" x="58" y="26" width="84" height="54" rx="6" />
-          <path className="aw-env__body" d="M40 44 h120 a6 6 0 0 1 6 6 v52 a6 6 0 0 1-6 6 h-120 a6 6 0 0 1-6-6 v-52 a6 6 0 0 1 6-6z" />
-          <path className="aw-env__fold" d="M36 50 L100 92 L164 50" fill="none" />
-          <path className="aw-env__flap" d="M38 46 L100 88 L162 46 Z" />
-        </g>
-        <g className="aw-env__trail"><path d="M10 70h22M0 82h30M14 94h18" /></g>
-      </svg>
-      <span className="aw-env__dest"><Avatar name={to} size={52} /></span>
-    </div>
-  );
-}
-
-function HourglassArt() {
-  return (
-    <div className="aw-glass" role="img" aria-label="Se generează reclama">
-      <svg viewBox="0 0 80 110" width="120" aria-hidden>
-        <defs><clipPath id="aw-bulbs"><path d="M16 8h48v12c0 14-14 22-14 35s14 21 14 35v12H16V90c0-14 14-22 14-35S16 34 16 20z" /></clipPath></defs>
-        <g className="aw-glass__g">
-          <g clipPath="url(#aw-bulbs)">
-            <rect className="aw-sand aw-sand--top" x="10" y="8" width="60" height="47" />
-            <rect className="aw-sand aw-sand--bot" x="10" y="55" width="60" height="47" />
-            <rect className="aw-stream" x="39" y="50" width="2" height="48" />
-          </g>
-          <path className="aw-glass__outline" d="M16 8h48v12c0 14-14 22-14 35s14 21 14 35v12H16V90c0-14 14-22 14-35S16 34 16 20z" />
-          <path className="aw-glass__cap" d="M10 8h60M10 102h60" />
-        </g>
-      </svg>
     </div>
   );
 }

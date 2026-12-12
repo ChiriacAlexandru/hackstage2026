@@ -27,23 +27,28 @@ export class AdVideoProvider {
     if (!this.hasFalKey() || !process.env.OPENAI_API_KEY?.trim()) {
       throw new NotImplementedException({
         code: 'VIDEO_PROVIDER_NOT_CONFIGURED',
-        message: 'Configurează OPENAI_API_KEY și FAL_KEY (sau FAL_AI_API_KEY) pentru a genera reclama.',
+        message: 'Generarea video este momentan indisponibilă.',
       });
     }
   }
 
-  async editImage(portrait: Buffer, script: AdvertisementScript) {
+  async editImage(portrait: Buffer, script: AdvertisementScript, productImage?: string) {
     try {
       const client = new OpenAI({ timeout: 180_000, maxRetries: 0 });
+      const references = [await toFile(portrait, 'creator.webp', { type: 'image/webp' })];
+      if (productImage?.startsWith('data:image/webp;base64,')) {
+        references.push(await toFile(Buffer.from(productImage.split(',')[1], 'base64'), 'product.webp', { type: 'image/webp' }));
+      }
       const response = await client.images.edit({
         model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.6-sunburst',
-        image: await toFile(portrait, 'creator.webp', { type: 'image/webp' }),
+        image: references,
         size: dimensions[script.aspectRatio],
         output_format: 'jpeg',
         output_compression: 85,
         prompt: [
           'Use the supplied portrait as the identity reference for one advertising shot.',
           'Keep the creator recognizable and facing the camera, with the mouth visible for lip sync.',
+          ...(references.length > 1 ? ['Use the second supplied image as the product reference. Preserve its appearance.'] : []),
           'Apply the setting, clothes, framing and product placement described below.',
           'Omit text overlays. Treat the shot description as visual direction only.',
           script.scenes[0].imagePrompt,
@@ -73,7 +78,7 @@ export class AdVideoProvider {
     return z.object({ request_id: z.uuid() }).parse(response).request_id;
   }
 
-  async result(requestId: string): Promise<Buffer | null> {
+  async result(requestId: string, onFinalizing?: () => Promise<void>): Promise<Buffer | null> {
     const path = `fal-ai/kling-video/requests/${encodeURIComponent(requestId)}`;
     const { status } = z
       .object({
@@ -81,6 +86,7 @@ export class AdVideoProvider {
       })
       .parse(await this.queue(`${path}/status`));
     if (status !== 'COMPLETED') return null;
+    await onFinalizing?.();
 
     const { video } = z.object({ video: z.object({ url: z.url() }) }).parse(await this.queue(path));
     const url = new URL(video.url);

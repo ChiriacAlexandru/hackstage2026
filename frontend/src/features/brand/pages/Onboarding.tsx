@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { BRAND_STUDIO_PATH } from '@/config/app';
 import { Button, Card, Checkbox, ChipGroup, Logo, Notice, SelectField, TextArea, TextField, cn } from '@/shared/components';
 import { brandApi } from '../api/client';
 
@@ -64,7 +65,7 @@ export default function Onboarding() {
     }
     setSaving(false);
     toast.success('Configurarea brandului a fost finalizată!');
-    nav('/brand/dashboard');
+    nav(BRAND_STUDIO_PATH);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Configurarea nu a putut fi salvată.'); }
     finally { setSaving(false); }
   };
@@ -75,7 +76,7 @@ export default function Onboarding() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Logo to="/" />
           <div className="flex items-center gap-3">
-            <Link to="/brand/dashboard" className="inline-flex min-h-11 items-center text-caption font-semibold text-muted-dark underline underline-offset-4 hover:text-on-dark">
+            <Link to={BRAND_STUDIO_PATH} className="inline-flex min-h-11 items-center text-caption font-semibold text-muted-dark underline underline-offset-4 hover:text-on-dark">
               Completez mai târziu
             </Link>
           </div>

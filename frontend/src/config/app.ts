@@ -1,5 +1,9 @@
 /** Configurare centrală. Numele platformei NU este inventat: se setează prin VITE_APP_NAME (DESIGN §9). */
 export const APP_NAME: string = import.meta.env.VITE_APP_NAME || 'Marketplace';
+export const BRAND_STUDIO_PATH = '/brand/ai-studio';
+
+export const accountHome = (role: 'brand' | 'creator') =>
+  role === 'brand' ? BRAND_STUDIO_PATH : '/creator/dashboard';
 
 /** URL de bază pentru API-ul real; suportă atât VITE_API_BASE_URL cât și VITE_API_URL. */
 export const API_BASE_URL: string =

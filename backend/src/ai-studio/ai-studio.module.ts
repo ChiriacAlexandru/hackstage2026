@@ -25,6 +25,7 @@ import { VideoProductionService } from './services/video-production.service';
     { provide: CREATIVE_PROVIDER, useClass: OpenAiProvider },
   ],
   exports: [
+    MistralSpeechProvider,
     AiStudioService,
     CampaignContextService,
     ScriptGenerationService,

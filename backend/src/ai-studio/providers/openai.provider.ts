@@ -68,7 +68,7 @@ export class OpenAiProvider implements CreativeProvider {
                 campaignContext: context,
                 additionalInstructions,
                 referenceContent,
-              }),
+              }, (key, value) => key === "imageUrl" && typeof value === "string" && value.startsWith("data:") ? "[Product reference image available]" : value),
             },
           ],
           text: { format: zodTextFormat(AdvertisementScriptSchema, 'advertisement_script') },

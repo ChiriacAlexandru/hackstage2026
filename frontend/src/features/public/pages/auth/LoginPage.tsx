@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { BRAND_STUDIO_PATH } from '@/config/app';
 import { useSession } from '@/core/session';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { AuthCard } from '../../shared/components/layout';
 import { Button, ButtonLink, Checkbox, Input, SuccessState } from '../../shared/components/ui';
 import { FormError, PasswordInput, isEmail } from '../../features/auth';
-import { ApiError, login, type AuthResult, resendVerification } from '../../api';
+import { ApiError, login, resendVerification } from '../../api';
 
 export default function LoginPage() {
   useDocumentTitle('Autentificare');
-  const { refresh } = useSession();
+  const { refresh, session } = useSession();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,7 +19,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string>();
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState<AuthResult>();
+  const [done, setDone] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -32,7 +33,8 @@ export default function LoginPage() {
     try {
       const res = await login({ email, password, remember });
       await refresh();
-      setDone(res);
+      if (res.accountType === 'brand') return;
+      setDone(true);
       toast.success('Te-ai autentificat cu succes!');
     } catch (err) {
       const message = err instanceof ApiError ? err.message : 'Nu ne-am putut conecta. Încearcă din nou.';
@@ -43,21 +45,15 @@ export default function LoginPage() {
     }
   }
 
+  if (session.role === 'brand') return <Navigate to={BRAND_STUDIO_PATH} replace />;
+
   if (done) {
     return (
       <SuccessState
         className="w-full max-w-md"
         title="Te-ai autentificat"
-        description={
-          done.accountType === 'brand'
-            ? 'Cont de brand. Poți accesa direct panoul companiei tale.'
-            : 'Cont de creator. Poți accesa direct panoul tău de creator.'
-        }
-        action={
-          <ButtonLink to={done.accountType === 'brand' ? '/brand/dashboard' : '/creator/dashboard'}>
-            {done.accountType === 'brand' ? 'Deschide panoul brand' : 'Deschide panoul creator'}
-          </ButtonLink>
-        }
+        description="Poți accesa direct panoul tău de creator."
+        action={<ButtonLink to="/creator/dashboard">Deschide panoul creator</ButtonLink>}
       />
     );
   }
