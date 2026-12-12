@@ -9,7 +9,7 @@ export function BarList({ data, format = (v) => `${v}%`, label }: { data: Array<
       {data.map((d) => (
         <li key={d.label}>
           <div className="mb-1 flex justify-between gap-2 text-caption"><span className="font-medium">{d.label}</span><span className="font-semibold whitespace-nowrap">{format(d.value)}</span></div>
-          <div className="h-2.5 rounded-pill bg-surface-secondary" aria-hidden><div className="h-full rounded-pill bg-on-light" style={{ width: `${(d.value / max) * 100}%` }} /></div>
+          <div className="h-2.5 rounded-pill bg-surface-secondary" aria-hidden><div className="dash-barx h-full rounded-pill bg-on-light" style={{ width: `${(d.value / max) * 100}%` }} /></div>
         </li>
       ))}
     </ul>
@@ -35,7 +35,7 @@ export function ColumnChart({ data, series, format = String, height = 220 }: {
           {data.map((d) => (
             <div key={d.label} className="relative flex h-full flex-1 items-end justify-center gap-0.5">
               {d.values.map((v, i) => (
-                <div key={i} className={`w-full max-w-7 rounded-t-md ${fills[i]}`} style={{ height: `${(v / nice) * 100}%` }} title={`${d.label} · ${series[i]}: ${format(v)}`} />
+                <div key={i} className={`dash-bar w-full max-w-7 rounded-t-md ${fills[i]}`} style={{ height: `${(v / nice) * 100}%` }} title={`${d.label} · ${series[i]}: ${format(v)}`} />
               ))}
             </div>
           ))}
@@ -80,8 +80,8 @@ export function LineChart({ points, labels, format = String, ariaLabel }: { poin
             </g>
           );
         })}
-        <path d={`${d} L${x(points.length - 1)},${y(min)} L${x(0)},${y(min)} Z`} fill="var(--primary-light)" opacity="0.6" />
-        <path d={d} fill="none" stroke="var(--text-on-light)" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={`${d} L${x(points.length - 1)},${y(min)} L${x(0)},${y(min)} Z`} className="dash-area" fill="var(--primary-light)" opacity="0.6" />
+        <path d={d} pathLength={1} className="dash-line" fill="none" stroke="var(--text-on-light)" strokeWidth="2.5" strokeLinejoin="round" />
         {points.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="3.5" fill="var(--surface)" stroke="var(--text-on-light)" strokeWidth="2"><title>{`${labels[i]}: ${format(v)}`}</title></circle>)}
         {labels.map((l, i) => i % step === 0 && <text key={l} x={x(i)} y={H - 4} textAnchor="middle" fontSize="12" fill="var(--muted-on-light)">{l}</text>)}
       </svg>
@@ -97,7 +97,7 @@ export function Donut({ data, label }: { data: Array<{ label: string; value: num
   const r = 52, c = 2 * Math.PI * r;
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.value}%`).join(', ')}`}>
+      <svg className="dash-donut" width="140" height="140" viewBox="0 0 140 140" role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.value}%`).join(', ')}`}>
         {data.map((d, i) => {
           const len = (d.value / total) * c;
           const el = <circle key={d.label} cx="70" cy="70" r={r} fill="none" stroke={fills[i % fills.length]} strokeWidth="22" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-acc} transform="rotate(-90 70 70)" />;
