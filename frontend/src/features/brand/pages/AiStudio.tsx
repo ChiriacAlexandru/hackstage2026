@@ -14,10 +14,15 @@ import {
 } from '@/shared/components';
 import { brandApi } from '../api/client';
 import { PromptEditor } from '../ai-studio/PromptEditor';
+import { AdWizard } from '../ai-studio/AdWizard';
+import type { BrandInfluencer } from '../api/types';
 import type { BrandProduct, BrandCampaign } from '../api/types';
 export default function AiStudio() {
   const [params] = useSearchParams();
   const products = useResource<BrandProduct[]>(brandApi.getProducts, []);
+  const creators = useResource<BrandInfluencer[]>(brandApi.getInfluencers, []);
+  const [pro, setPro] = useState(() => !!params.get('campaign') || localStorage.getItem('adstudio-mode') === 'pro');
+  const setMode = (v: boolean) => { setPro(v); try { localStorage.setItem('adstudio-mode', v ? 'pro' : 'guided'); } catch { /* storage unavailable */ } };
   const campaigns = useResource<BrandCampaign[]>(brandApi.getCampaigns, []);
   const [productId, setProductId] = useState(params.get('product') || '');
   const [open, setOpen] = useState(!!params.get('campaign'));
@@ -28,8 +33,23 @@ export default function AiStudio() {
     <>
       <PageHeader
         title="AI Studio"
-        description="Transformă brief-ul campaniei în scenarii și prompturi de producție, folosind OpenAI."
+        description={pro ? 'Transformă brief-ul campaniei în scenarii și prompturi de producție, folosind OpenAI.' : 'Alegi produsul, creatorul și ideea. Restul îl facem noi.'}
+        actions={
+          <div className="dash-mode" role="group" aria-label="Mod de lucru">
+            <button type="button" aria-pressed={!pro} onClick={() => setMode(false)}>Ghidat</button>
+            <button type="button" aria-pressed={pro} onClick={() => setMode(true)}>Control profesional</button>
+          </div>
+        }
       />
+      {!pro ? (
+        <ResourceView {...products}>
+          {!products.data.length ? (
+            <EmptyState title="Adaugă primul produs" description="Reclama pornește de la un produs real." action={<LinkButton to="/brand/products">Produsele companiei</LinkButton>} />
+          ) : (
+            <AdWizard products={products.data} creators={creators.data} onSwitchPro={(campaignId, productId) => { if (productId) setProductId(productId); setOpen(!!campaignId); setMode(true); }} />
+          )}
+        </ResourceView>
+      ) : (
       <ResourceView {...products}>
         {!products.data.length ? (
           <EmptyState
@@ -59,7 +79,8 @@ export default function AiStudio() {
           </Card>
         )}
       </ResourceView>
-      {open && product && (
+      )}
+      {pro && open && product && (
         <PromptEditor
           product={product}
           initialCampaignId={campaign?.id}

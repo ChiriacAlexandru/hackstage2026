@@ -9,13 +9,13 @@ type Tone = 'light' | 'dark';
 
 const styles: Record<Tone, Record<Variant, string>> = {
   light: {
-    primary: 'bg-on-light text-on-dark hover:bg-background-secondary',
+    primary: 'dash-btn bg-on-light text-on-dark hover:bg-background-secondary',
     secondary: 'border border-muted-light text-on-light bg-surface hover:bg-surface-secondary',
     ghost: 'text-on-light hover:bg-surface-secondary',
     danger: 'border border-error text-error bg-surface hover:bg-error-light',
   },
   dark: {
-    primary: 'bg-primary text-on-light hover:bg-primary-hover',
+    primary: 'dash-btn-pink bg-primary text-on-light hover:bg-primary-hover',
     secondary: 'border border-muted-dark text-on-dark hover:bg-background-secondary',
     ghost: 'text-on-dark hover:bg-background-secondary',
     danger: 'border border-on-dark text-on-dark hover:bg-background-secondary',
