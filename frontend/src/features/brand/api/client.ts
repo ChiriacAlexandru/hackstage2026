@@ -1,3 +1,4 @@
+import { authHttp } from '@/features/public/api/auth';
 /**
  * Stratul de acces la date pentru Brand Dashboard.
  * - VITE_USE_MOCK=true  → răspunsuri din demoStore centralizat (sincronizat cu Creator & Public)
@@ -21,41 +22,30 @@ const send = <V,>(method: string, path: string, body: unknown, demo: () => V) =>
 
 export const brandApi = {
   completeOnboarding: (data: Parameters<typeof demoStore.completeBrandOnboarding>[0]) =>
-    send('POST', '/brand/onboarding', data, () => {
-      demoStore.completeBrandOnboarding(data);
-      return { ok: true };
-    }),
+    authHttp<T.BrandCompany>('/brand/settings').then(current => authHttp<T.BrandCompany>('/brand/settings', {
+      method:'PUT',body:JSON.stringify({...current,name:data.companyName,industry:data.industry,website:data.website||'',targetAudience:data.targetAudience||current.targetAudience,cui:data.cui||current.cui})
+    })),
 
   getDashboard: () => get<T.BrandDashboardSummary>('/brand/dashboard', () => demoStore.getBrandDashboard()),
 
-  getInfluencers: () => get<T.BrandInfluencer[]>('/brand/influencers', () => demoStore.getBrandInfluencers()),
+  getInfluencers: () => authHttp<T.BrandInfluencer[]>('/brand/influencers'),
   toggleFavorite: (id: string) =>
     send('POST', `/brand/favorites/${id}`, {}, () => ({ favorite: demoStore.toggleFavorite(id) })),
 
-  getProducts: () => get<T.BrandProduct[]>('/brand/products', () => demoStore.getSnapshot().products),
-  saveProduct: (p: T.BrandProduct) =>
-    send(
-      demoStore.getSnapshot().products.some((x) => x.id === p.id) ? 'PUT' : 'POST',
-      demoStore.getSnapshot().products.some((x) => x.id === p.id) ? `/brand/products/${p.id}` : '/brand/products',
-      p,
-      () => demoStore.saveProduct(p),
-    ),
-  deleteProduct: (id: string) =>
-    send('DELETE', `/brand/products/${id}`, {}, () => {
-      demoStore.deleteProduct(id);
-      return { ok: true };
-    }),
-
-  getCampaigns: () => get<T.BrandCampaign[]>('/brand/campaigns', () => demoStore.getSnapshot().campaigns),
-  getCampaign: (id: string) =>
-    get<T.BrandCampaign | null>(`/brand/campaigns/${id}`, () => demoStore.getSnapshot().campaigns.find((c) => c.id === id) ?? null),
-  createCampaign: (c: Omit<T.BrandCampaign, 'id' | 'spent' | 'metrics'>) =>
-    send('POST', '/brand/campaigns', c, () => demoStore.createCampaign(c)),
-  updateCampaignStatus: (id: string, status: T.CampaignStatus) =>
-    send('PATCH', `/brand/campaigns/${id}`, { status }, () => {
-      demoStore.updateCampaignStatus(id, status);
-      return { ok: true };
-    }),
+  // Products and campaigns use PostgreSQL even while other domains remain demo.
+  getProducts: () => authHttp<T.BrandProduct[]>('/brand/products'),
+  saveProduct: (p: T.BrandProduct) => {
+    const {id, ...body} = p;
+    return authHttp<T.BrandProduct>(id ? `/brand/products/${id}` : '/brand/products', {method:id?'PUT':'POST',body:JSON.stringify(body)});
+  },
+  deleteProduct: (id: string) => authHttp<{ok:boolean}>(`/brand/products/${id}`, {method:'DELETE'}),
+  getCampaigns: () => authHttp<T.BrandCampaign[]>('/brand/campaigns'),
+  getCampaign: (id: string) => authHttp<T.BrandCampaign>(`/brand/campaigns/${id}`),
+  createCampaign: (c: Omit<T.BrandCampaign, 'id' | 'spent' | 'metrics'>, key: string) => {
+    const {productName: _productName, creators, ...fields} = c;
+    return authHttp<T.BrandCampaign>('/brand/campaigns', {method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({...fields,creators:creators.map(({id,role,fee})=>({id,role,fee}))})});
+  },
+  updateCampaignStatus: (id: string, status: T.CampaignStatus) => authHttp<T.BrandCampaign>(`/brand/campaigns/${id}`, {method:'PATCH',body:JSON.stringify({status})}),
 
   getCreatives: () => get<T.BrandCreative[]>('/brand/creatives', () => demoStore.getBrandCreatives()),
   generateCreative: (input: Omit<T.BrandCreative, 'id' | 'status' | 'createdAt' | 'updatedAt'>) =>
@@ -110,9 +100,9 @@ export const brandApi = {
 
   getInvoices: () => get<T.BrandInvoice[]>('/brand/invoices', () => demoStore.getSnapshot().invoices),
 
-  getCompany: () => get<T.BrandCompany>('/brand/settings', () => demoStore.getSnapshot().company),
+  getCompany: () => authHttp<T.BrandCompany>('/brand/settings'),
   saveCompany: (c: T.BrandCompany) =>
-    send('PUT', '/brand/settings', c, () => demoStore.saveCompany(c)),
+    authHttp<T.BrandCompany>('/brand/settings', {method:'PUT',body:JSON.stringify(c)}),
 
   getNotifications: () => get<AppNotification[]>('/brand/notifications', () => demoStore.getNotifications('brand')),
   markNotificationRead: (id: string) =>

@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService, AuthUser } from './auth.service';
 import { AuthGuard, SESSION_COOKIE } from './auth.guard';
 import { BrandDto, CreatorDto, LoginDto, EmailDto, TokenDto, ResetDto } from './dto';
-@Controller()
+@Controller() @Throttle({default:{ttl:60000,limit:20}})
 export class AuthController {
  constructor(private readonly auth:AuthService) {}
  @Post('auth/register/brand') brand(@Body() dto:BrandDto) { return this.auth.register(dto,'brand'); }

@@ -11,6 +11,7 @@ test('real PostgreSQL HTTP authentication lifecycle', {skip:!process.env.TEST_DA
  const url=new URL(process.env.TEST_DATABASE_URL!);url.searchParams.set('options',`-c search_path=${schema}`);
  const scoped=new Pool({connectionString:url.toString()});
  await scoped.query(await readFile('src/schema.sql','utf8'));
+ for(const migration of ['002_ai_studio.sql','003_ai_integrity.sql','004_brand_context.sql'])await scoped.query(await readFile('src/migrations/'+migration,'utf8'));
  const child=spawn(process.execPath,['dist/main.js'],{env:{...process.env,DATABASE_URL:url.toString(),PORT:'3001',FRONTEND_URL:'http://localhost:5173',EMAIL_TRANSPORT:'file',NODE_ENV:'test'},stdio:'pipe'});
  let logs='';child.stdout.on('data',d=>logs+=d);child.stderr.on('data',d=>logs+=d);
  const request=async(path:string,data?:unknown,cookie?:string)=>{

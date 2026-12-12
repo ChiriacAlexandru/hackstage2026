@@ -1,6 +1,6 @@
 # Hackstage Marketplace
 
-`frontend/`: React + TypeScript + Vite. `backend/`: NestJS + PostgreSQL (`pg`, SQL parametrizat, fără ORM). Node.js 22+.
+`frontend/`: React + TypeScript + Vite. `backend/`: NestJS + PostgreSQL (`pg`, SQL parametrizat, fără ORM). Node.js 22+, PostgreSQL 15+ (Compose folosește 17).
 
 ## Pornire
 
@@ -26,7 +26,7 @@ Frontend: http://localhost:5173. API: http://localhost:3000/api. Vite trimite `/
 
 Implicit, `EMAIL_TRANSPORT=file` scrie emailurile în `backend/.mail/*.json`, pentru dezvoltare fără chei externe. Linkurile nu sunt returnate prin API. Pentru emailuri reale setează `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` și `EMAIL_FROM` cu un expeditor verificat în Resend. În producție sunt obligatorii Resend, HTTPS și `NODE_ENV=production` (cookie Secure). Configurează un reverse proxy care servește frontendul și `/api` pe același site și setează `FRONTEND_URL` exact la originea frontendului. Nu pune secrete în variabile `VITE_*`.
 
-Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. API-urile de business nu sunt implementate aici.
+Auth, identitatea brandului, produsele, campaniile, invitațiile de campanie, restricțiile creatorilor, consimțământul pentru AI și scenariile AI Studio folosesc API real indiferent de `VITE_USE_MOCK`. Comutatorul rămâne pentru celelalte module demonstrative ale colegilor, inclusiv indicatorii din dashboard și fluxurile financiare. Datele demo nu sunt importate în tabelele AI Studio și nu sunt trimise către OpenAI.
 
 ## Contract API
 
@@ -79,12 +79,107 @@ npm test
 
 Fără `TEST_DATABASE_URL` rulează testele criptografice. Cu variabila setată rulează și testul HTTP cu PostgreSQL real, într-o schemă temporară separată, eliminată la final: înregistrare, duplicate, validări, confirmare, login, sesiune, resetare, invalidarea sesiunilor, logout și origini nepermise. Portul 3001 trebuie să fie liber. Emailurile testelor folosesc transportul local, fără trimitere către persoane reale.
 
-## Configura?ia local? preg?tit? ?n aceast? sesiune
+## Configurația locală pregătită în această sesiune
 
-Pe acest calculator exist? o instan?? PostgreSQL izolat? ?n `.local-postgres/`, pe portul **55432**, cu parol? aleatoare ?n `backend/.env`. Migrarea este aplicat?. Nu afecteaz? serviciile PostgreSQL existente. Dup? repornirea calculatorului, porne?te instan?a astfel:
+Pe acest calculator există o instanță PostgreSQL izolată în `.local-postgres/`, pe portul **55432**, cu parolă aleatoare în `backend/.env`. Migrarea este aplicată. Nu afectează serviciile PostgreSQL existente. După repornirea calculatorului, pornește instanța astfel:
 
 ```powershell
 & 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .local-postgres -l .local-postgres/server.log -o '-p 55432 -h 127.0.0.1' start
 ```
 
-Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale ?i fi?ierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` ?i Docker sau propriul PostgreSQL.
+Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale și fișierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` și Docker sau propriul PostgreSQL.
+
+## AI Studio — etapa 1
+
+SDK oficial OpenAI, Responses API, `store:false`, Structured Outputs și Zod, conform [documentației oficiale](https://developers.openai.com/api/docs/guides/structured-outputs). Model implicit: [gpt-4.1-mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini); modelul efectiv este configurabil, iar cel raportat de furnizor este păstrat în baza de date.
+
+În `backend/.env`, exclusiv pe server:
+
+```dotenv
+OPENAI_API_KEY=
+OPENAI_SCRIPT_MODEL=gpt-4.1-mini
+OPENAI_SCRIPT_TIMEOUT_MS=60000
+OPENAI_SCRIPT_MAX_OUTPUT_TOKENS=6000
+```
+
+Modificările de environment necesită repornirea backendului. O cheie lipsă sau o eroare OpenAI nu împiedică salvarea campaniei; scenariul ajunge în `FAILED`, cu un cod de eroare sigur pentru client. Nu se returnează conținut inventat drept rezultat AI.
+
+### Flux de verificare
+
+1. Intră ca brand și completează identitatea din `/brand/settings`: descriere, ton și public. Datele fiscale/de contact nu sunt trimise modelului.
+2. În `/brand/products`, creează un produs cu nume, descriere factuală, beneficii, categorie, preț, public și URL imagine opțional.
+3. Creează o campanie AI/hibridă prin formularul existent: produs, brief, canale, limbă, durată, format, ton, CTA și restricții. Un draft nu pornește automat OpenAI. Lansarea creează un job durabil pentru scenariul general.
+4. Revino la produse și apasă **Vezi prompt**. Selectează campania și varianta generală sau colaborarea. Pollingul urmărește generarea activă; erorile permit regenerare manuală.
+5. Editează în taburile Scenariu, Audio, Imagine, Video și Scene. Pentru mai multe scene, textele/prompturile complete sunt derivate din scene și se editează individual. Salvarea crește versiunea; originalul rămâne păstrat. Verifică persistența după refresh.
+6. **Regenerează cu AI** acceptă instrucțiuni și poate folosi versiunea salvată ca referință. Dacă acordul pentru identitatea creatorului nu mai este valid, referința personalizată este omisă. Istoricul păstrează toate versiunile; restaurarea creează o versiune nouă.
+7. Pentru eligibilitate video, selectează în campanie un creator real cu email verificat. Creatorul acceptă invitația în `/creator/requests`, semnează acordurile separate în `/creator/licenses` și aprobă versiunea scenariului din `/creator/approvals`.
+8. Selectează colaborarea în editor. Un scenariu specific creatorului generat înaintea acordului trebuie regenerat după acord: contextul autorizat s-a schimbat. Creatorul aprobă versiunea curentă. Butonul video devine activ numai după toate verificările; apelul răspunde deliberat **HTTP 501 / VIDEO_PROVIDER_NOT_CONFIGURED**. Nu există încă producție media sau debitări pentru un videoclip fictiv.
+
+Acceptarea altei campanii, colaborările clasice, acordurile revocate/expirate, restricțiile creatorului și schimbările de context nu autorizează producția. Aprobarea este legată de versiunea și hash-ul exact al scenariului; salvările ulterioare cer o aprobare nouă. Aprobarea scenariului nu reprezintă aprobarea publicării unui videoclip final.
+
+### Migrații și consistență
+
+- `002_ai_studio.sql`: extinde profilurile existente și adaugă `products`, `campaigns`, `collaborations`, `ai_licenses`, `ai_advertisement_scripts`, `ai_script_versions`, `ai_generation_jobs`, `ai_script_approvals`.
+- `003_ai_integrity.sql`: amprente pentru idempotency, decizii de aprobare/respingere și trigger comun de invalidare.
+- `004_brand_context.sql`: persistă setările existente ale brandului, fără duplicarea identității din `users`.
+
+Aplicare: `npm run db:migrate`. Runnerul aplică incremental versiunile 2–4 într-o tranzacție, cu advisory lock, păstrând migrarea inițială de auth.
+
+Un produs poate avea mai multe campanii; o campanie, mai multe colaborări. Există un scenariu general și variante per colaborare. Snapshotul trimis modelului, hash-ul contextului, răspunsul original și conținutul editabil sunt separate. Scenele sunt sursa de adevăr pentru dialog și prompturile agregate. Backendul validează durata, ordinea, continuitatea, limba configurată, canalele, limitele de lungime și bugetul discursului.
+
+Joburile sunt revendicate atomic din PostgreSQL (`SKIP LOCKED`), fără tranzacții deschise în timpul OpenAI. Un singur job activ este permis pe scenariu. Un proces întrerupt nu reapelează automat un job cu rezultat incert: lease-ul expiră, istoricul rămâne, iar brandul poate reîncerca explicit. Lipsa unui job după salvarea campaniei este recuperată de worker. SDK-ul are un retry pentru erori temporare, timeout și termen total de anulare. Logurile conțin ID, model, durată, tokeni și coduri de eroare, fără chei sau textul privat al campaniei.
+
+Generarea/regenerarea are limită de 5 cereri/minut/endpoint/IP. Pentru mai multe instanțe, storage-ul de throttling trebuie partajat; coada PostgreSQL este deja comună.
+
+### Endpointuri AI Studio
+
+Prefix `/api`, sesiune brand obligatorie. `Idempotency-Key` (1–128 caractere: litere, cifre, `.`, `_`, `:`, `-`) este obligatoriu la creare campanie, generare și regenerare; alt payload cu aceeași cheie produce 409. Generarea returnează `{id}`, apoi clientul citește starea prin GET. Contextul OpenAI este construit server-side din PostgreSQL.
+
+| Metodă | Rută | Date |
+|---|---|---|
+| POST | `/ai-studio/scripts/generate` | campaignId, productId, collaborationId?, additionalInstructions? |
+| GET | `/ai-studio/scripts` | statusuri pentru cardurile produselor brandului |
+| GET | `/ai-studio/products/:productId/scripts` | scenariile campaniilor și colaborărilor produsului |
+| GET | `/ai-studio/scripts/:id` | conținut, original, snapshot, status, model/tokeni și eligibilitate |
+| PATCH | `/ai-studio/scripts/:id` | expectedVersion, content (patch validat complet după aplicare) |
+| POST | `/ai-studio/scripts/:id/regenerate` | expectedVersion?, additionalInstructions?, preserveManualChanges |
+| GET | `/ai-studio/scripts/:id/versions` | conținut, autor, sursă și dată per versiune |
+| POST | `/ai-studio/scripts/:id/versions/:version/restore` | expectedVersion |
+| GET | `/ai-studio/scripts/:id/video-eligibility?collaborationId=UUID` | motiv explicit când producția nu este permisă |
+| POST | `/ai-studio/scripts/:id/generate-video` | collaborationId, scriptVersion; 403/409 sau 501 când eligibil |
+
+API-uri fundamentale, cu autentificarea existentă:
+
+- Brand: `GET/PUT /brand/settings`; `GET/POST /brand/products`; `PUT/DELETE /brand/products/:id`; `GET/POST /brand/campaigns`; `GET/PATCH /brand/campaigns/:id`; `GET /brand/influencers` (creatori reali cu email verificat).
+- Creator: `GET /creator/requests`; `POST /creator/requests/:id/respond`; `GET /creator/licenses`; `POST /creator/licenses/:id/consent`; `POST /creator/licenses/:id/revoke`; `GET/PUT /creator/restrictions`; `GET /creator/approvals`; `POST /creator/approvals/<scriptUUID>:<collaborationUUID>` cu `decision`, `version`, `reason?`.
+
+Resursele altui brand răspund cu 404; rolurile nepermise cu 403; conflictele de versiune cu 409. Finanțele, mesageria și producția media rămân în afara acestei etape.
+
+### Fișiere relevante
+
+- `backend/src/ai-studio/`: modul, controller, serviciu, DTO-uri, schema Zod, system prompt versionat, provider OpenAI, context, worker, management versiuni, eligibilitate și contractele pipeline-ului viitor.
+- `backend/src/business/`: modul, controller, serviciu și scheme pentru resursele reale necesare AI Studio.
+- `backend/src/migrations/002_ai_studio.sql`, `003_ai_integrity.sql`, `004_brand_context.sql`; `backend/src/migrate.ts`, `app.module.ts`, `auth.controller.ts`.
+- `frontend/src/features/brand/ai-studio/api.ts`, `PromptEditor.tsx`; paginile `Products.tsx`, `CampaignNew.tsx`, `AiStudio.tsx`, `Onboarding.tsx`; clienții API și tipurile brand/creator.
+- `frontend/src/features/creator/pages/Requests.tsx`, `Licenses.tsx`, `Approvals.tsx` pentru acceptare, consimțământ și aprobarea versiunii.
+- `frontend/src/shared/components/Modal.tsx`, `Tabs.tsx`: modal mare, footer vizibil, modaluri suprapuse și taburi pe alb.
+- `backend/test/ai-schema.test.ts`, `ai-integration.test.ts`, `fixtures/script.ts`, `ui-server.ts`; `backend/scripts/live-ai-smoke.ts`; `frontend/tests/ai-studio.spec.ts`, `teardown.ts`, `playwright.config.ts`.
+- `backend/.env.example`, package files/lockfile, `frontend/vite.config.ts`, `eslint.config.mjs`, `.prettierrc.json`, `.gitignore` și README.
+
+### Verificări
+
+```powershell
+npm run db:migrate
+npm run lint
+npm run build
+# PostgreSQL de dezvoltare, cu drept CREATE SCHEMA:
+$env:TEST_DATABASE_URL='postgresql://user:password@localhost:5432/database'
+npm test
+npm run test:ui
+# Apeluri reale OpenAI, cu costul aferent modelului configurat:
+npm run test:ai:live
+```
+
+Testele folosesc scheme PostgreSQL temporare. Doar providerul OpenAI este înlocuit în testele automate; resursele, autorizarea, API-urile și persistența sunt reale. Testul live efectuează generare și regenerare reale, verifică editarea și istoricul, apoi elimină exclusiv schema sa. Testul de browser folosește Chrome local (`channel:chrome`), porturile 3002/5174 și verifică produs/campanie, cele șase taburi, refresh, dirty guard, restaurare, regenerare și viewporturi 1440/390/320 px. Capturi: `frontend/test-results/`, ignorat de Git.
+
+Etapa următoare implementează providerii din `pipeline.ts`: imagini OpenAI cu referințe autorizate, TTS și durata reală, Kling/fal.ai, lip-sync, FFmpeg, stocarea fișierelor, progresul joburilor media și review separat al rezultatului final. În prezent nu există apeluri către aceste servicii și nu se creează rezultate video false.

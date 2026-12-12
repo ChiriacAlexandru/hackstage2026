@@ -1,3 +1,4 @@
+import { authHttp } from '@/features/public/api/auth';
 /**
  * Stratul de acces la date pentru Creator Dashboard.
  * - VITE_USE_MOCK=true  → răspunsuri din demoStore centralizat (sincronizat cu Brand & Public)
@@ -64,12 +65,8 @@ export const creatorApi = {
   saveService: (s: T.Service) =>
     send('PUT', `/creator/services/${s.id}`, s, () => demoStore.saveService(s)),
 
-  getRequests: () => get<T.CollabRequest[]>('/creator/requests', () => demoStore.getSnapshot().creatorRequests),
-  respondRequest: (id: string, decision: 'accepted' | 'declined', note?: string) =>
-    send('POST', `/creator/requests/${id}/respond`, { decision, note }, () => {
-      demoStore.respondRequest(id, decision, note);
-      return { ok: true };
-    }),
+  getRequests: () => authHttp<T.CollabRequest[]>('/creator/requests'),
+  respondRequest: (id: string, decision: 'accepted' | 'declined', note?: string) => authHttp<{ok:boolean}>(`/creator/requests/${id}/respond`, {method:'POST',body:JSON.stringify({decision,note})}),
   getCollaborations: () => get<T.Collaboration[]>('/creator/collaborations', () => demoStore.getSnapshot().creatorCollaborations),
   submitCollaborationForReview: (id: string) =>
     send('POST', `/creator/collaborations/${id}/submit`, {}, () => {
@@ -77,29 +74,14 @@ export const creatorApi = {
       return { ok: true };
     }),
 
-  getLicenses: () => get<T.License[]>('/creator/licenses', () => demoStore.getSnapshot().creatorLicenses),
-  giveLicenseConsent: (id: string, consent: { image: boolean; voice: boolean; terms: boolean }) =>
-    send('POST', `/creator/licenses/${id}/consent`, consent, () => {
-      demoStore.giveLicenseConsent(id);
-      return { ok: true };
-    }),
-  revokeLicense: (id: string) =>
-    send('POST', `/creator/licenses/${id}/revoke`, {}, () => {
-      demoStore.revokeLicense(id);
-      return { ok: true };
-    }),
-
-  getRestrictions: () => get<T.Restrictions>('/creator/restrictions', () => demoStore.getSnapshot().creatorRestrictions),
-  saveRestrictions: (r: T.Restrictions) =>
-    send('PUT', '/creator/restrictions', r, () => demoStore.saveRestrictions(r)),
+  getLicenses: () => authHttp<T.License[]>('/creator/licenses'),
+  giveLicenseConsent: (id: string, consent: {image:boolean;voice:boolean;terms:boolean}) => authHttp<{ok:boolean}>(`/creator/licenses/${id}/consent`, {method:'POST',body:JSON.stringify(consent)}),
+  revokeLicense: (id: string) => authHttp<{ok:boolean}>(`/creator/licenses/${id}/revoke`, {method:'POST',body:'{}'}),
+  getRestrictions: () => authHttp<T.Restrictions>('/creator/restrictions'),
+  saveRestrictions: (r: T.Restrictions) => authHttp<T.Restrictions>('/creator/restrictions',{method:'PUT',body:JSON.stringify(r)}),
   restrictionCategoryOptions: mock.restrictionCategoryOptions,
-
-  getApprovals: () => get<T.Approval[]>('/creator/approvals', () => demoStore.getCreatorApprovals()),
-  decideApproval: (id: string, decision: 'approve' | 'reject', reason?: string) =>
-    send('POST', `/creator/approvals/${id}`, { decision, reason }, () => {
-      demoStore.decideApproval(id, decision, reason);
-      return { ok: true };
-    }),
+  getApprovals: () => authHttp<T.Approval[]>('/creator/approvals'),
+  decideApproval: (id: string, decision: 'approve'|'reject', reason?:string, version?:number) => authHttp<{ok:boolean}>(`/creator/approvals/${id}`,{method:'POST',body:JSON.stringify({decision,reason,version})}),
   getCreatives: () => get<T.Creative[]>('/creator/creatives', () => demoStore.getSnapshot().creatorHistory),
 
   getConversations: () => get<T.Conversation[]>('/creator/conversations', () => demoStore.getCreatorConversations()),
