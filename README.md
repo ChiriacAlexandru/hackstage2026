@@ -1,72 +1,90 @@
-# Creator Dashboard (Persoana 3)
+# Hackstage Marketplace
 
-Interfața pentru creatori (influenceri): profil, analiză AI, licențierea imaginii și vocii, restricții, aprobări de reclame, mesagerie și venituri. Respectă `DESIGN.md` (tokenuri, Plus Jakarta Sans, Lucide, Dark Plum + carduri albe, WCAG 2.2 AA).
+`frontend/`: React + TypeScript + Vite. `backend/`: NestJS + PostgreSQL (`pg`, SQL parametrizat, fără ORM). Node.js 22+.
 
 ## Pornire
-```bash
+
+```powershell
 npm install
-cp .env.example .env      # VITE_APP_NAME, VITE_USE_MOCK, VITE_API_BASE_URL
-npm run dev               # http://localhost:5173/creator/dashboard
-npm run build             # typecheck + build
-npm run build:preview     # un singur fișier HTML (hash router), pentru demo
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+docker compose up -d postgres
+npm run db:migrate
+npm run dev
 ```
 
-## Presupuneri (de confirmat cu echipa)
-- Stack: React 19 + TypeScript + Tailwind CSS 4 + React Router 7 + lucide-react (DESIGN §9 îl menționează ca variantă).
-- Numele platformei nu e inventat: vine din `VITE_APP_NAME` (implicit „Marketplace”).
-- Monedă RON, comision platformă 15%, cost mesaj inițial 15 credite, retragere minimă 100 RON: valori demo, ajustabile.
-- Endpoint-urile din `api/client.ts` sunt propuneri pentru backend.
+Frontend: http://localhost:5173. API: http://localhost:3000/api. Vite trimite `/api` către backend. Dacă ai deja PostgreSQL, configurează `backend/.env` cu propriul `DATABASE_URL`; Docker este opțional. Migrarea este tranzacțională, versionată și poate fi rulată repetat.
 
-## Structură
+`npm run build` compilează ambele proiecte. Backendul în modul `dev` compilează la pornire și urmărește fișierele compilate; după schimbări în sursele backend rulează `npm run build -w backend` sau repornește `npm run dev`. Frontendul are HMR.
+
+## Autentificare
+
+1. Creează un cont brand sau creator din interfață.
+2. Deschide linkul din email și apasă „Confirmă emailul”.
+3. Autentifică-te. Cookie-ul HttpOnly păstrează sesiunea; `/auth/me` o restaurează la refresh.
+4. Recuperarea parolei trimite un link valabil 60 minute. Schimbarea parolei invalidează toate sesiunile. Confirmarea emailului expiră după 24 ore. Tokenurile sunt de unică folosință și stocate numai ca hash.
+
+Implicit, `EMAIL_TRANSPORT=file` scrie emailurile în `backend/.mail/*.json`, pentru dezvoltare fără chei externe. Linkurile nu sunt returnate prin API. Pentru emailuri reale setează `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` și `EMAIL_FROM` cu un expeditor verificat în Resend. În producție sunt obligatorii Resend, HTTPS și `NODE_ENV=production` (cookie Secure). Configurează un reverse proxy care servește frontendul și `/api` pe același site și setează `FRONTEND_URL` exact la originea frontendului. Nu pune secrete în variabile `VITE_*`.
+
+Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. API-urile de business nu sunt implementate aici.
+
+## Contract API
+
+Toate rutele au prefix `/api`. POST folosește `application/json`. Înregistrarea nu autentifică automat; emailul trebuie verificat.
+
+| Metodă | Rută | Date / răspuns |
+|---|---|---|
+| POST | /auth/register/brand | email, password, companyName, contactName, industry, website?, acceptTerms=true, marketing? |
+| POST | /auth/register/creator | email, password, displayName, username, mainPlatform, category, acceptTerms=true, isAdult=true |
+| POST | /auth/login | email, password, remember?; setează cookie și returnează user |
+| GET | /auth/me | utilizatorul autentificat: id, email, role, displayName, emailVerified |
+| POST | /auth/logout | {}; invalidează sesiunea și șterge cookie-ul |
+| POST | /auth/verify-email | token |
+| POST | /auth/resend-verification | email |
+| POST | /auth/forgot-password | email |
+| POST | /auth/reset-password | token, password |
+| GET | /creators/username-available?u=... | { available: boolean } |
+
+Înregistrarea returnează `userId`, `accountType`, `requiresVerification`, `emailSent`. Dacă livrarea emailului eșuează, contul rămâne creat și emailul poate fi retrimis din login. Erori: 400 validare/token invalid, 401 sesiune sau credențiale invalide, 403 rol/origine invalidă, 409 email/username ocupat, 429 limitare cereri. Parole: 8–128 caractere, minimum o literă și o cifră. Emailurile sunt normalizate; username-ul este unic.
+
+## Pentru colegi
+
+`users.id` (UUID) este identitatea comună pentru toate modulele. `users.role` este `brand` sau `creator`. `brand_profiles.user_id` și `creator_profiles.user_id` sunt chei externe către utilizator; datele introduse la înregistrare sunt deja salvate. Extindeți aceste tabele prin migrații noi, fără duplicarea utilizatorilor. Nu schimbați migrarea inițială după ce echipa a aplicat-o.
+
+Importați `AuthModule` în modulele noi pentru `Database`, `AuthService` și `AuthGuard`. Exemplu pentru endpoint de brand:
+
+```ts
+@UseGuards(AuthGuard)
+@Roles('brand')
+@Get('products')
+list(@Req() req: Request & { user: AuthUser }) {
+  return this.db.query('SELECT * FROM products WHERE user_id = $1', [req.user.id]);
+}
 ```
-src/
-  styles/tokens.css        tokenurile exacte din DESIGN.md §2
-  styles/index.css         maparea tokenurilor în tema Tailwind (bg-surface, text-on-light, bg-primary…)
-  config/app.ts            nume aplicație, mock on/off, formatare RON/date
-  shared/components/       Button, LinkButton, Card, Badge, AiLabel, DemoTag, Field (TextField, Select,
-                           Checkbox, Switch, ChipGroup), Modal (focus trap + Escape), States (loading/
-                           empty/error/notice), Tabs, Stat, Charts (BarList, ColumnChart, LineChart, Donut)
-  shared/layout/           DashboardLayout (sidebar 248px / drawer pe mobil) – reutilizabil pentru Brand Dashboard
-  shared/hooks/useResource încărcare date cu stări + comutator „Stare demo” (live/încărcare/gol/eroare)
-  features/creator/
-    api/types.ts           contractele de date
-    api/client.ts          singurul punct de acces la date (mock sau API real)
-    api/mock/data.ts       DATE DEMO, separate și marcate
-    pages/*.tsx            cele 17 pagini
-    routes.tsx             rutele /creator/*
+
+Importuri: `AuthGuard`, `Roles` din `src/auth.guard`, `AuthUser` din `src/auth.service`. Folosiți întotdeauna `req.user.id` pentru proprietar, nu un ID trimis de client. `@Roles` necesită `AuthGuard`. Toate endpointurile de business trebuie protejate explicit. SQL parametrizat pentru valori și tranzacții pentru operațiuni care modifică mai multe tabele.
+
+- Persoana 2: marketplace, profiluri, conturi sociale, produse, servicii, favorite; extinde profilurile existente.
+- Persoana 3: campanii, colaborări, licențe, mesagerie, notificări, credite, facturare, venituri; referă participanții prin UUID-urile din `users`.
+
+Sesiuni: 12 ore fără „Ține-mă minte”, 30 zile cu opțiunea activată. Cookie-urile de sesiune sunt opace, nu JWT, și sunt verificate în PostgreSQL la fiecare cerere protejată. Parolele folosesc scrypt cu sare aleatoare. Există limitare de cereri în memorie și verificarea originii pentru cereri de modificare; pentru mai multe instanțe folosiți un storage comun pentru throttling și configurați proxy-ul de încredere în funcție de infrastructură. Programați ștergerea înregistrărilor expirate din `auth_sessions` și `auth_tokens`.
+
+## Teste
+
+```powershell
+npm test
+$env:TEST_DATABASE_URL='postgresql://hackstage:hackstage@localhost:5432/hackstage'
+npm test
 ```
-`shared/` e gândit să fie mutat în pachetul comun al echipei (DESIGN §9: nu duplicați componente).
 
-## Rute
-| Pagină | Rută |
-|---|---|
-| Configurare inițială profil | /creator/onboarding |
-| Dashboard | /creator/dashboard |
-| Editare profil public | /creator/profile |
-| Conturi social media | /creator/social-accounts |
-| Analiza conținutului cu AI | /creator/content-analysis |
-| Analiza audienței | /creator/audience |
-| Configurare imagine și voce AI | /creator/digital-twin |
-| Servicii și tarife | /creator/services |
-| Cereri de colaborare | /creator/requests |
-| Colaborări active | /creator/collaborations |
-| Licențiere imagine și voce | /creator/licenses |
-| Categorii și branduri interzise | /creator/restrictions |
-| Reclame în așteptarea aprobării | /creator/approvals |
-| Istoric reclame | /creator/creatives |
-| Mesagerie | /creator/messages |
-| Venituri și retrageri | /creator/earnings |
-| Setări cont | /creator/settings |
+Fără `TEST_DATABASE_URL` rulează testele criptografice. Cu variabila setată rulează și testul HTTP cu PostgreSQL real, într-o schemă temporară separată, eliminată la final: înregistrare, duplicate, validări, confirmare, login, sesiune, resetare, invalidarea sesiunilor, logout și origini nepermise. Portul 3001 trebuie să fie liber. Emailurile testelor folosesc transportul local, fără trimitere către persoane reale.
 
-## Reguli de produs implementate
-- Licențiere: consimțământ separat pentru imagine și voce + confirmarea termenilor; durată, canale, teritoriu afișate înainte de semnare; revocare cu confirmare.
-- Aprobări: preview marcat „Generat cu AI” și „nepublicabilă până la aprobare”; aprobare cu bifă de confirmare, respingere cu motiv obligatoriu.
-- Restricții: categorii, branduri, expresii interzise; cererile care încalcă restricțiile nu pot fi acceptate (câmpul `violatesRestriction` vine din backend).
-- Mesagerie: costul în credite plătit de brand e afișat în conversație; pe mobil lista și conversația sunt ecrane separate.
-- Financiar: retragerea cere confirmare explicită; sumele nete după comision sunt afișate înainte de acceptare.
+## Configura?ia local? preg?tit? ?n aceast? sesiune
 
-## Verificat
-- `tsc` fără erori, build OK.
-- Fără scroll orizontal la 320px pe toate cele 17 rute; capturi la 320/390/1024/1440.
-- Contrast tokenuri (WCAG): text pe Dark Plum 13.6:1, muted pe Dark Plum 6.9:1, Dark Plum pe Dusty Rose 5.9:1, muted pe alb 4.95:1. Chenarele inputurilor folosesc `muted-on-light` (≥3:1), nu `border-light` (1.3:1).
-- Ce rămâne: test cu cititor de ecran real și verificarea la 768/1440 cu modulele celorlalți colegi.
+Pe acest calculator exist? o instan?? PostgreSQL izolat? ?n `.local-postgres/`, pe portul **55432**, cu parol? aleatoare ?n `backend/.env`. Migrarea este aplicat?. Nu afecteaz? serviciile PostgreSQL existente. Dup? repornirea calculatorului, porne?te instan?a astfel:
+
+```powershell
+& 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .local-postgres -l .local-postgres/server.log -o '-p 55432 -h 127.0.0.1' start
+```
+
+Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale ?i fi?ierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` ?i Docker sau propriul PostgreSQL.
