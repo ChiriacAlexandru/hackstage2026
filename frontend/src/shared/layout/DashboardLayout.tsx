@@ -27,8 +27,8 @@ export function DashboardLayout({
   const store = useDemoStore();
   const { session, switchRole, logout } = useSession();
 
-  const badges = role === 'brand' ? demoStore.getBrandBadges() : demoStore.getCreatorBadges();
-  const userName = session.displayName || (role === 'brand' ? store.company.name : store.creatorProfile.displayName);
+  const badges: Record<string, number | undefined> = USE_MOCK ? (role === 'brand' ? demoStore.getBrandBadges() : demoStore.getCreatorBadges()) : {};
+  const userName = session.displayName || (USE_MOCK ? (role === 'brand' ? store.company.name : store.creatorProfile.displayName) : 'Contul meu');
   const userRoleLabel = role === 'brand' ? 'Brand' : 'Creator';
   const unreadNotifications = badges.notifications ?? 0;
 

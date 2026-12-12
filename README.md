@@ -26,7 +26,7 @@ Frontend: http://localhost:5173. API: http://localhost:3000/api. Vite trimite `/
 
 Implicit, `EMAIL_TRANSPORT=file` scrie emailurile în `backend/.mail/*.json`, pentru dezvoltare fără chei externe. Linkurile nu sunt returnate prin API. Pentru emailuri reale setează `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` și `EMAIL_FROM` cu un expeditor verificat în Resend. În producție sunt obligatorii Resend, HTTPS și `NODE_ENV=production` (cookie Secure). Configurează un reverse proxy care servește frontendul și `/api` pe același site și setează `FRONTEND_URL` exact la originea frontendului. Nu pune secrete în variabile `VITE_*`.
 
-Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. Contractul backend pentru Campanii este descris mai jos.
+Aplicația pornește implicit cu API-ul real. Autentificarea și Campaniile folosesc PostgreSQL. Modulele fără API afișează o stare de indisponibilitate. Configurația explicită de preview poate activa datele demonstrative pentru modulele de prezentare.
 
 ## Contract API
 
@@ -121,4 +121,4 @@ Exemplu de corp pentru POST, cu buget în RON și date calendaristice ISO.
 
 Campania se poate crea direct ca `active` sau ca `draft`. Un draft poate fi activat. O campanie activă se poate pune pe pauză sau finaliza. O campanie întreruptă se poate relua sau finaliza. Repetarea stării curente este idempotentă, iar o tranziție interzisă returnează 409. Răspunsul include `id`, datele campaniei, `createdAt` și `updatedAt`.
 
-Produsul este reprezentat prin numele din brief. Clientul demonstrativ folosește un contract extins cu ID de produs, creatori și indicatori. Conectarea lui la API necesită actualizarea acelui contract la integrarea cu modulele aferente.
+Interfața Campanii consumă API-ul prin `/api`. Produsul este reprezentat prin numele din brief.

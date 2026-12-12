@@ -7,7 +7,7 @@ export const API_BASE_URL: string =
 
 /** Datele mock sunt separate de API și se activează explicit (DESIGN §9). */
 export const USE_MOCK: boolean =
-  (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false' && !import.meta.env.VITE_API_URL;
+  import.meta.env.VITE_USE_MOCK === 'true' && !import.meta.env.VITE_API_URL;
 
 export const ROUTER_MODE: 'hash' | 'browser' =
   import.meta.env.VITE_ROUTER === 'hash' ? 'hash' : 'browser';

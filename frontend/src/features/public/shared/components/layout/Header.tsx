@@ -1,3 +1,4 @@
+import { USE_MOCK } from '@/config/app';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, LogOut, Menu, X } from 'lucide-react';
@@ -37,8 +38,8 @@ export function Header() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const unreadBrand = demoStore.getBrandBadges().notifications ?? 0;
-  const unreadCreator = demoStore.getCreatorBadges().notifications ?? 0;
+  const unreadBrand = USE_MOCK ? (demoStore.getBrandBadges().notifications ?? 0) : 0;
+  const unreadCreator = USE_MOCK ? (demoStore.getCreatorBadges().notifications ?? 0) : 0;
 
   const handleSwitch = (target: 'brand' | 'creator') => {
     if (session.role === target) { switchRole(target); navigate(`/${target}/dashboard`); } else { toast.info('Autentifica-te cu un cont pentru acest rol.'); navigate('/login'); }

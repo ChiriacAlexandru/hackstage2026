@@ -5,7 +5,7 @@ import { fmtDate, fmtMoney } from '@/config/app';
 import { useResource } from '@/shared/hooks/useResource';
 import { Avatar, Badge, Button, Card, EmptyState, LinkButton, Modal, PageHeader, ResourceView, SelectField, Tabs, TextArea, TextField } from '@/shared/components';
 import { brandApi } from '../api/client';
-import type { BrandCampaign, BrandCollaboration, BrandInfluencer, CollabStatus, Platform } from '../api/types';
+import type { CampaignRecord, BrandCollaboration, BrandInfluencer, CollabStatus, Platform } from '../api/types';
 import { platformLabel } from './_shared';
 
 const statusMeta: Record<CollabStatus, { label: string; tone: 'neutral' | 'pending' | 'warning' | 'success' | 'error' }> = {
@@ -19,7 +19,7 @@ const statusMeta: Record<CollabStatus, { label: string; tone: 'neutral' | 'pendi
 export default function Collaborations() {
   const r = useResource<BrandCollaboration[]>(brandApi.getCollaborations, []);
   const infRes = useResource<BrandInfluencer[]>(brandApi.getInfluencers, []);
-  const cmpRes = useResource<BrandCampaign[]>(brandApi.getCampaigns, []);
+  const cmpRes = useResource<CampaignRecord[]>(brandApi.getCampaigns, []);
 
   const [tab, setTab] = useState<'all' | CollabStatus>('all');
   const [detail, setDetail] = useState<BrandCollaboration | null>(null);

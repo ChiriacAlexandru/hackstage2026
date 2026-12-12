@@ -1,3 +1,4 @@
+import { USE_MOCK } from '@/config/app';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -40,9 +41,9 @@ export default function LandingPage() {
   useDocumentTitle();
   const navigate = useNavigate();
   useDemoStore();
-  const featured = useAsync(getFeaturedCreators, []);
+  const featured = useAsync(() => USE_MOCK ? getFeaturedCreators() : Promise.resolve([]), []);
 
-  const allCreators = demoStore.getPublicCreators();
+  const allCreators = USE_MOCK ? demoStore.getPublicCreators() : [];
   const categoriesCount = new Set(allCreators.flatMap((c) => c.categories)).size;
   const aiReadyCount = allCreators.filter((c) => c.acceptsAiLicensing).length;
   const avgEng = allCreators.length
@@ -123,14 +124,14 @@ export default function LandingPage() {
                 <ButtonLink to="/register/creator" variant="outlineDark" size="lg">
                   Sunt creator
                 </ButtonLink>
-                <ButtonLink to="/demo" variant="ghostDark" size="lg">
+                {USE_MOCK && (<ButtonLink to="/demo" variant="ghostDark" size="lg">
                   Încearcă Hub Demo <ArrowRight className="h-4 w-4" aria-hidden />
-                </ButtonLink>
+                </ButtonLink>)}
               </div>
             </div>
 
             <div className="min-w-0">
-              <HeroCard3D />
+              {USE_MOCK && <HeroCard3D />}
             </div>
           </div>
         </section>
@@ -153,7 +154,7 @@ export default function LandingPage() {
         <section className="border-b border-line-dark/70 bg-canvas/55 py-12 backdrop-blur-[2px]" aria-label="Indicatori platformă">
           <div className="container-page">
             <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {kpis.map((k, idx) => (
+              {USE_MOCK && kpis.map((k, idx) => (
                 <Reveal key={k.label} delayMs={idx * 70}>
                   <TiltCard tone="dark" maxTilt={7}>
                     <div className="card-3d-dark bg-stage-grid rounded-card border border-line-dark bg-canvas-soft p-5">
@@ -195,7 +196,7 @@ export default function LandingPage() {
                     <h2 id="featured-title" className="text-h1">
                       Creatori verificați
                     </h2>
-                    <DemoBadge />
+                    {USE_MOCK && <DemoBadge />}
                   </div>
                   <p className="mt-2 text-ondark-muted">Profiluri cu statistici analizate și tarife transparente.</p>
                 </div>
@@ -240,7 +241,7 @@ export default function LandingPage() {
         </section>
 
         {/* 5. Workflow interactiv 3D în 3 pași */}
-        <InteractiveWorkflowSection />
+        {USE_MOCK && <InteractiveWorkflowSection />}
 
         {/* 6. Capabilități AI — 4 plăci albe 3D plutitoare peste elicea neurală */}
         <section className="border-y border-line-dark/70 bg-canvas/55 py-16 backdrop-blur-[2px] lg:py-24" aria-labelledby="ai-title">
@@ -349,9 +350,9 @@ export default function LandingPage() {
                       <ButtonLink to="/register" variant="light" size="lg">
                         Creează cont
                       </ButtonLink>
-                      <ButtonLink to="/demo" variant="accent" size="lg">
+                      {USE_MOCK && (<ButtonLink to="/demo" variant="accent" size="lg">
                         Deschide Hub Demo
-                      </ButtonLink>
+                      </ButtonLink>)}
                       <ButtonLink to="/pricing" variant="outlineDark" size="lg">
                         Vezi prețurile
                       </ButtonLink>

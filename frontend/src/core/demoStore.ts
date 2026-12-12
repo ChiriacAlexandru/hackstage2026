@@ -1,3 +1,4 @@
+import { USE_MOCK } from '@/config/app';
 import { useSyncExternalStore } from 'react';
 import {
   AI_MATCHING_COST_CREDITS,
@@ -521,6 +522,10 @@ function createInitialState(): DemoStoreState {
 function loadInitialState(): DemoStoreState {
   if (typeof window === 'undefined') return createInitialState();
   try {
+    if (!USE_MOCK) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return createInitialState();
+    }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw) as Partial<DemoStoreState>;

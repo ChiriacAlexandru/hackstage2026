@@ -1,3 +1,5 @@
+import { USE_MOCK } from '@/config/app';
+import UnavailablePage from '@/shared/pages/UnavailablePage';
 import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, type RouteObject } from 'react-router-dom';
@@ -38,17 +40,17 @@ export const publicRoutes: RouteObject[] = [
     element: <PublicLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
-      { path: '/explore', element: withSuspense(<ExplorePage />) },
-      { path: '/explore/search', element: withSuspense(<SearchPage />) },
+      { path: '/explore', element: USE_MOCK ? withSuspense(<ExplorePage />) : <UnavailablePage /> },
+      { path: '/explore/search', element: USE_MOCK ? withSuspense(<SearchPage />) : <UnavailablePage /> },
       { path: '/pricing', element: withSuspense(<PricingPage />) },
       { path: '/how-it-works', element: withSuspense(<HowItWorksPage />) },
       { path: '/faq', element: withSuspense(<FaqPage />) },
-      { path: '/contact', element: withSuspense(<ContactPage />) },
-      { path: '/demo', element: withSuspense(<DemoHubPage />) },
+      { path: '/contact', element: USE_MOCK ? withSuspense(<ContactPage />) : <UnavailablePage /> },
+      { path: '/demo', element: USE_MOCK ? withSuspense(<DemoHubPage />) : <Navigate to="/" replace /> },
       { path: '/legal', element: withSuspense(<LegalPage />) },
-      { path: '/c/:slug', element: <Navigate to="/@ana.demo" replace /> },
+      { path: '/c/:slug', element: <Navigate to="/explore" replace /> },
       // /@username — validarea prefixului „@” se face în CreatorProfilePage
-      { path: '/:handle', element: withSuspense(<CreatorProfilePage />) },
+      { path: '/:handle', element: USE_MOCK ? withSuspense(<CreatorProfilePage />) : <UnavailablePage /> },
       { path: '*', element: withSuspense(<NotFoundPage />) },
     ],
   },
