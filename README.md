@@ -26,7 +26,7 @@ Frontend: http://localhost:5173. API: http://localhost:3000/api. Vite trimite `/
 
 Implicit, `EMAIL_TRANSPORT=file` scrie emailurile în `backend/.mail/*.json`, pentru dezvoltare fără chei externe. Linkurile nu sunt returnate prin API. Pentru emailuri reale setează `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` și `EMAIL_FROM` cu un expeditor verificat în Resend. În producție sunt obligatorii Resend, HTTPS și `NODE_ENV=production` (cookie Secure). Configurează un reverse proxy care servește frontendul și `/api` pe același site și setează `FRONTEND_URL` exact la originea frontendului. Nu pune secrete în variabile `VITE_*`.
 
-Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. API-urile de business nu sunt implementate aici.
+Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. Contractul backend pentru Campanii este descris mai jos.
 
 ## Contract API
 
@@ -88,3 +88,37 @@ Pe acest calculator exist? o instan?? PostgreSQL izolat? ?n `.local-postgres/`, 
 ```
 
 Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale ?i fi?ierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` ?i Docker sau propriul PostgreSQL.
+
+## API Campanii
+
+Aplică migrarea 002 cu `npm run db:migrate`. Toate rutele cer cookie-ul de sesiune de brand. Lista și operațiile pe ID sunt limitate la brandul autentificat. Un ID aparținând altui brand returnează 404.
+
+| Metodă | Rută | Răspuns |
+|---|---|---|
+| GET | /api/brand/campaigns | Campaniile brandului, în ordine descrescătoare a creării |
+| GET | /api/brand/campaigns/:id | Campania identificată prin UUID |
+| POST | /api/brand/campaigns | Campanie creată (201) |
+| PATCH | /api/brand/campaigns/:id | Campanie actualizată după trimiterea obiectului `{ "status": "active" }` |
+
+Exemplu de corp pentru POST, cu buget în RON și date calendaristice ISO.
+
+```json
+{
+  "name": "Lansare colecție de vară",
+  "productName": "Colecția de vară",
+  "objective": "Lansare produs",
+  "type": "hybrid",
+  "status": "draft",
+  "budget": 2500.50,
+  "startDate": "2027-06-01",
+  "endDate": "2027-06-30",
+  "channels": ["instagram", "tiktok"],
+  "brief": "Prezintă produsele colecției prin exemple de utilizare.",
+  "targetAudience": "Adulți interesați de design",
+  "deliverables": ["Două videoclipuri verticale"]
+}
+```
+
+Campania se poate crea direct ca `active` sau ca `draft`. Un draft poate fi activat. O campanie activă se poate pune pe pauză sau finaliza. O campanie întreruptă se poate relua sau finaliza. Repetarea stării curente este idempotentă, iar o tranziție interzisă returnează 409. Răspunsul include `id`, datele campaniei, `createdAt` și `updatedAt`.
+
+Produsul este reprezentat prin numele din brief. Clientul demonstrativ folosește un contract extins cu ID de produs, creatori și indicatori. Conectarea lui la API necesită actualizarea acelui contract la integrarea cu modulele aferente.
