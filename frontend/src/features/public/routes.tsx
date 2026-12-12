@@ -2,10 +2,9 @@ import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, useParams, type RouteObject } from 'react-router-dom';
 import { AuthLayout, PublicLayout } from './shared/components/layout';
-import LandingPage from './pages/LandingPage';
-
 import LiveMarketplace from './pages/LiveMarketplace';
 
+const LandingPage = lazy(() => import('./pages/LandingPage'));
 const PublishedProfile = lazy(() => import('./pages/PublishedProfile'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
@@ -40,10 +39,10 @@ const withSuspense = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{e
 
 /** Rutele modulului Public & Auth (Marketplace). */
 export const publicRoutes: RouteObject[] = [
+  { path: '/', element: withSuspense(<LandingPage />) },
   {
     element: <PublicLayout />,
     children: [
-      { path: '/', element: <LandingPage /> },
       { path: '/explore', element: withSuspense(<LiveMarketplace />) },
       { path: '/explore/search', element: withSuspense(<LiveMarketplace />) },
       { path: '/pricing', element: withSuspense(<PricingPage />) },
