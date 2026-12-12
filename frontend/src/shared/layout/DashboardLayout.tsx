@@ -175,7 +175,7 @@ export function DashboardLayout({
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {USE_MOCK && <DemoStateSwitcher />}
+          {USE_MOCK && !pathname.startsWith('/brand/campaigns') && !['/creator/requests','/creator/collaborations','/brand/collaborations','/creator/licenses','/brand/licenses','/creator/messages','/brand/messages','/creator/earnings'].includes(pathname) && <DemoStateSwitcher />}
           <Link
             to={`/${role}/notifications`}
             className="relative inline-flex size-11 items-center justify-center rounded-control text-on-dark transition-ui hover:bg-background-secondary"

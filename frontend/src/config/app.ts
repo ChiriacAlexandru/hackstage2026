@@ -23,7 +23,8 @@ export const fmtMoney = (v: number) =>
   new Intl.NumberFormat('ro-RO', {
     style: 'currency',
     currency: 'RON',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(v) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(v);
 
 export const fmtNum = (v: number) =>

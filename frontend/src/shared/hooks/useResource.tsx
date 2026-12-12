@@ -12,8 +12,9 @@ export const useDemoState = () => useContext(Ctx);
 export type ResourceStatus = 'loading' | 'error' | 'success';
 
 /** Încărcare de date cu stări explicite. `empty` = valoarea folosită când forțăm starea „gol”. */
-export function useResource<T>(fetcher: () => Promise<T>, empty: T) {
-  const { demoState } = useDemoState();
+export function useResource<T>(fetcher: () => Promise<T>, empty: T, { liveOnly = false } = {}) {
+  const { demoState: selectedState } = useDemoState();
+  const demoState = liveOnly ? 'live' : selectedState;
   const [status, setStatus] = useState<ResourceStatus>('loading');
   const [data, setData] = useState<T>(empty);
   const [error, setError] = useState<string>();

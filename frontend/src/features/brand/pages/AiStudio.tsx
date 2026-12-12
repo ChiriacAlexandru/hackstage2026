@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { useResource } from '@/shared/hooks/useResource';
 import { AiLabel, Avatar, Badge, Button, Card, CardHeader, Checkbox, Modal, Notice, PageHeader, SelectField, TextArea, TextField } from '@/shared/components';
 import { brandApi } from '../api/client';
-import type { BrandCampaign, BrandCreative, BrandLicense, BrandProduct } from '../api/types';
+import type { CampaignRecord, BrandCreative, BrandLicense, BrandProduct } from '../api/types';
 
 const formatOptions: Array<{ value: BrandCreative['format']; label: string; isVideo: boolean; credits: number; duration: string }> = [
   { value: 'Video 9:16 (Reels / TikTok)', label: 'Video 9:16 (Reels / TikTok) — 15 credite', isVideo: true, credits: 15, duration: '0:24' },
@@ -19,7 +19,7 @@ export default function AiStudio() {
   const [params] = useSearchParams();
 
   const licRes = useResource<BrandLicense[]>(brandApi.getLicenses, []);
-  const cmpRes = useResource<BrandCampaign[]>(brandApi.getCampaigns, []);
+  const cmpRes = useResource<CampaignRecord[]>(brandApi.getCampaigns, []);
   const prodRes = useResource<BrandProduct[]>(brandApi.getProducts, []);
 
   const usableLicenses = useMemo(

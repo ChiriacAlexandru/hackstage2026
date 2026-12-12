@@ -64,19 +64,6 @@ export const creatorApi = {
   saveService: (s: T.Service) =>
     send('PUT', `/creator/services/${s.id}`, s, () => demoStore.saveService(s)),
 
-  getRequests: () => get<T.CollabRequest[]>('/creator/requests', () => demoStore.getSnapshot().creatorRequests),
-  respondRequest: (id: string, decision: 'accepted' | 'declined', note?: string) =>
-    send('POST', `/creator/requests/${id}/respond`, { decision, note }, () => {
-      demoStore.respondRequest(id, decision, note);
-      return { ok: true };
-    }),
-  getCollaborations: () => get<T.Collaboration[]>('/creator/collaborations', () => demoStore.getSnapshot().creatorCollaborations),
-  submitCollaborationForReview: (id: string) =>
-    send('POST', `/creator/collaborations/${id}/submit`, {}, () => {
-      demoStore.submitCollaborationForReview(id);
-      return { ok: true };
-    }),
-
   getLicenses: () => get<T.License[]>('/creator/licenses', () => demoStore.getSnapshot().creatorLicenses),
   giveLicenseConsent: (id: string, consent: { image: boolean; voice: boolean; terms: boolean }) =>
     send('POST', `/creator/licenses/${id}/consent`, consent, () => {

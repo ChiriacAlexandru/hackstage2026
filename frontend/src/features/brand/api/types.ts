@@ -102,6 +102,15 @@ export interface BrandCampaign {
   };
 }
 
+export type CampaignRecord = Pick<BrandCampaign,
+  'id' | 'name' | 'productName' | 'objective' | 'type' | 'status' | 'budget' |
+  'startDate' | 'endDate' | 'channels' | 'brief' | 'targetAudience' | 'deliverables'
+> & { createdAt: string; updatedAt: string };
+
+export type CampaignInput = Omit<CampaignRecord, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
+  status: 'draft' | 'active';
+};
+
 export type CreativeStatus = 'pending_approval' | 'approved' | 'rejected' | 'published';
 
 export interface BrandCreative {
@@ -207,6 +216,7 @@ export interface CreditLedgerItem {
 }
 
 export interface BrandCreditsData {
+  simulationEnabled?: boolean;
   balance: number;
   monthlyIncluded: number;
   usedThisMonth: number;

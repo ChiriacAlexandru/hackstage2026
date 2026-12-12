@@ -1,3 +1,4 @@
+import { getCollaborations } from '@/shared/collaborations';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clapperboard, Coins, FileSignature, Megaphone, MessageSquare, PlusCircle, Sparkles } from 'lucide-react';
 import { fmtMoney } from '@/config/app';
@@ -12,6 +13,11 @@ const taskIcon = { approval: Clapperboard, campaign: Megaphone, message: Message
 export default function Dashboard() {
   const store = useDemoStore();
   const r = useResource<BrandDashboardSummary | null>(brandApi.getDashboard, null);
+  const campaigns = useResource<Awaited<ReturnType<typeof brandApi.getCampaigns>>>(brandApi.getCampaigns, []);
+  const collaborations = useResource(getCollaborations, [], { liveOnly: true });
+  const working = collaborations.data.filter(c => ['in_progress','in_review','revision'].includes(c.status));
+  const active = campaigns.data.filter(c => c.status === 'active');
+  const wallet = useResource(brandApi.getCredits, null, { liveOnly:true });
   const d = r.data;
   const firstName = store.company.contactName.split(' ')[0] || 'Andrei';
 
@@ -37,9 +43,9 @@ export default function Dashboard() {
         ) : (
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label="Sold credite" value={`${d.creditsBalance} cr.`} hint="Pentru mesaje și AI Studio" icon={<Coins size={20} />} />
+              <Stat label="Sold credite" value={wallet.status === "success" && wallet.data ? wallet.data.balance + " cr." : "—"} icon={<Coins size={20} />} />
               <Stat label="Investiție luna aceasta" value={fmtMoney(d.totalSpentMonth)} delta={d.monthDelta} />
-              <Stat label="Campanii active" value={d.activeCampaigns} hint={`${d.activeCollaborations} colaborări clasice`} icon={<Megaphone size={20} />} />
+              <Stat label="Campanii active" value={campaigns.status === 'success' ? active.length : '—'} hint={collaborations.status === 'success' ? working.length + ' colaborări în desfășurare' : 'Colaborări clasice'} icon={<Megaphone size={20} />} />
               <Stat label="Licențe AI active" value={d.activeLicenses} hint={`${d.pendingApprovals} reclame în aprobare`} icon={<FileSignature size={20} />} />
             </div>
 
@@ -81,25 +87,22 @@ export default function Dashboard() {
             <Card>
               <CardHeader
                 title="Campanii active"
-                description="Progresul bugetului și creatorii implicați."
+                description="Cele mai recente trei campanii și bugetele planificate."
                 action={<LinkButton to="/brand/campaigns" variant="secondary" size="sm">Vezi toate</LinkButton>}
               />
               <div className="grid gap-4 md:grid-cols-3">
-                {d.topCampaigns.map((c) => {
-                  const pct = Math.min(100, Math.round((c.spent / c.budget) * 100));
-                  return (
+                <ResourceView {...campaigns}>
+                {!active.length && <p>Nu ai campanii active.</p>}
+                {active.slice(0, 3).map((c) => (
                     <Link key={c.id} to={`/brand/campaigns/${c.id}`} className="block rounded-control border border-border-light p-4 transition-ui hover:bg-surface-secondary">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-semibold">{c.name}</p>
                         <Badge status="success" icon={false}>Activă</Badge>
                       </div>
-                      <p className="mt-2 text-caption text-muted-light">{c.creatorsCount} creatori · {fmtMoney(c.spent)} / {fmtMoney(c.budget)}</p>
-                      <div className="mt-3 h-2 rounded-pill bg-surface-secondary" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Buget utilizat ${pct}%`}>
-                        <div className="h-full rounded-pill bg-primary" style={{ width: `${pct}%` }} />
-                      </div>
+                      <p className="mt-2 text-caption text-muted-light">{fmtMoney(c.budget)}</p>
                     </Link>
-                  );
-                })}
+                ))}
+                </ResourceView>
               </div>
             </Card>
           </div>

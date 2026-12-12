@@ -11,7 +11,11 @@ const delay = <V,>(v: V, ms = 260) => new Promise<V>((r) => setTimeout(() => r(s
 
 async function http<V>(path: string, init?: RequestInit): Promise<V> {
   const res = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...init });
-  if (!res.ok) throw new Error(`Cererea a eșuat (${res.status}).`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => undefined);
+    const message = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
+    throw new Error(typeof message === 'string' ? message : 'Cererea a eșuat (' + res.status + ').');
+  }
   return res.status === 204 ? (undefined as V) : res.json();
 }
 
@@ -46,15 +50,17 @@ export const brandApi = {
       return { ok: true };
     }),
 
-  getCampaigns: () => get<T.BrandCampaign[]>('/brand/campaigns', () => demoStore.getSnapshot().campaigns),
-  getCampaign: (id: string) =>
-    get<T.BrandCampaign | null>(`/brand/campaigns/${id}`, () => demoStore.getSnapshot().campaigns.find((c) => c.id === id) ?? null),
-  createCampaign: (c: Omit<T.BrandCampaign, 'id' | 'spent' | 'metrics'>) =>
-    send('POST', '/brand/campaigns', c, () => demoStore.createCampaign(c)),
+  getCampaigns: () => http<T.CampaignRecord[]>('/brand/campaigns'),
+  getCampaign: (id: string) => http<T.CampaignRecord>('/brand/campaigns/' + encodeURIComponent(id)),
+  createCampaign: (input: T.CampaignInput) =>
+    http<T.CampaignRecord>('/brand/campaigns', { method: 'POST', body: JSON.stringify(input) }),
+  editDraft: (id: string, input: T.CampaignInput) =>
+    http<T.CampaignRecord>('/brand/campaigns/' + encodeURIComponent(id), {
+      method: 'PUT', body: JSON.stringify(input),
+    }),
   updateCampaignStatus: (id: string, status: T.CampaignStatus) =>
-    send('PATCH', `/brand/campaigns/${id}`, { status }, () => {
-      demoStore.updateCampaignStatus(id, status);
-      return { ok: true };
+    http<T.CampaignRecord>('/brand/campaigns/' + encodeURIComponent(id), {
+      method: 'PATCH', body: JSON.stringify({ status }),
     }),
 
   getCreatives: () => get<T.BrandCreative[]>('/brand/creatives', () => demoStore.getBrandCreatives()),
@@ -63,15 +69,6 @@ export const brandApi = {
   publishCreative: (id: string) =>
     send('POST', `/brand/creatives/${id}/publish`, {}, () => {
       demoStore.publishCreative(id);
-      return { ok: true };
-    }),
-
-  getCollaborations: () => get<T.BrandCollaboration[]>('/brand/collaborations', () => demoStore.getSnapshot().brandCollaborations),
-  createCollaborationOffer: (input: Parameters<typeof demoStore.createCollaborationOffer>[0]) =>
-    send('POST', '/brand/collaborations', input, () => demoStore.createCollaborationOffer(input)),
-  updateCollaboration: (id: string, patch: Partial<T.BrandCollaboration>) =>
-    send('PATCH', `/brand/collaborations/${id}`, patch, () => {
-      demoStore.updateCollaboration(id, patch);
       return { ok: true };
     }),
 
@@ -104,9 +101,9 @@ export const brandApi = {
   rerunMatching: (productId: string, brief: string) =>
     send('POST', '/brand/matching', { productId, brief }, () => demoStore.rerunMatching(productId, brief)),
 
-  getCredits: () => get<T.BrandCreditsData>('/brand/credits', () => demoStore.getSnapshot().creditsData),
-  buyCredits: (packId: string) =>
-    send('POST', '/brand/credits/purchase', { packId }, () => demoStore.buyCredits(packId)),
+  getCredits: () => http<T.BrandCreditsData>('/brand/credits'),
+  buyCredits: (packId: string, requestId: string) =>
+    http<T.BrandCreditsData>('/brand/credits/purchase', {method:'POST', body:JSON.stringify({packId,requestId})}),
 
   getInvoices: () => get<T.BrandInvoice[]>('/brand/invoices', () => demoStore.getSnapshot().invoices),
 

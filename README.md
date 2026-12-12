@@ -26,7 +26,7 @@ Frontend: http://localhost:5173. API: http://localhost:3000/api. Vite trimite `/
 
 Implicit, `EMAIL_TRANSPORT=file` scrie emailurile în `backend/.mail/*.json`, pentru dezvoltare fără chei externe. Linkurile nu sunt returnate prin API. Pentru emailuri reale setează `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` și `EMAIL_FROM` cu un expeditor verificat în Resend. În producție sunt obligatorii Resend, HTTPS și `NODE_ENV=production` (cookie Secure). Configurează un reverse proxy care servește frontendul și `/api` pe același site și setează `FRONTEND_URL` exact la originea frontendului. Nu pune secrete în variabile `VITE_*`.
 
-Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. API-urile de business nu sunt implementate aici.
+Auth folosește API real indiferent de `VITE_USE_MOCK`. Acest comutator rămâne pentru modulele încă demonstrative ale colegilor. Profilurile și indicatorii din dashboard sunt încă demo; identitatea din sesiune este reală. Campaniile brandurilor folosesc API-ul real indiferent de setarea demo. Vezi [ghidul de testare](CAMPANII.md). Fluxul de ofertare, livrare și aprobare este documentat în [Colaborări](COLABORARI.md).
 
 ## Contract API
 
