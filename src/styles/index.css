@@ -1,0 +1,160 @@
+@import '@fontsource-variable/plus-jakarta-sans';
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Maparea tokenurilor în tema Tailwind v4 → clase semantice unificate (modul Creator + modul Public). */
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-background-secondary: var(--background-secondary);
+  --color-canvas: var(--background);
+  --color-canvas-soft: var(--background-secondary);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-soft: var(--surface-secondary);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-light: var(--primary-light);
+  --color-on-dark: var(--text-on-dark);
+  --color-ondark: var(--text-on-dark);
+  --color-ondark-muted: var(--muted-on-dark);
+  --color-on-light: var(--text-on-light);
+  --color-onlight: var(--text-on-light);
+  --color-onlight-muted: var(--muted-on-light);
+  --color-muted-dark: var(--muted-on-dark);
+  --color-muted-light: var(--muted-on-light);
+  --color-border-dark: var(--border-dark);
+  --color-border-light: var(--border-light);
+  --color-line-dark: var(--border-dark);
+  --color-line-light: var(--border-light);
+  --color-line-strong: var(--muted-on-light);
+  --color-success: var(--success);
+  --color-success-light: var(--success-light);
+  --color-warning: var(--warning);
+  --color-warning-light: var(--warning-light);
+  --color-error: var(--error);
+  --color-error-light: var(--error-light);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: var(--font-family);
+  --container-container: 1280px;
+  --aspect-portrait: 3 / 4;
+  --default-transition-duration: 200ms;
+
+  --radius-none: 0px;
+  --radius-sm: 8px;
+  --radius-control: 12px;
+  --radius-card: var(--radius);
+  --radius-pill: 999px;
+  --radius-full: 9999px;
+
+  --text-h1: 1.75rem;   --text-h1--line-height: 1.25;
+  --text-h2: 1.375rem;  --text-h2--line-height: 1.3;
+  --text-h3: 1.125rem;  --text-h3--line-height: 1.4;
+  --text-body: 0.9375rem; --text-body--line-height: 1.5;
+  --text-caption: 0.8125rem; --text-caption--line-height: 1.5;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-background text-on-dark font-sans text-body antialiased;
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4 { @apply font-bold; }
+  *, *::before, *::after { min-width: 0; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+  .on-light :focus-visible, .surface-light :focus-visible { outline-color: var(--text-on-light); }
+  .surface-light { --ring: var(--text-on-light); }
+  .surface-dark { --ring: var(--primary); }
+  ::selection { background: var(--primary-light); color: var(--text-on-light); }
+  @media (min-width: 1024px) { :root { --text-h1: 2rem; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .z-layer-back, .z-layer-1, .z-layer-2, .z-layer-3 { transform: none !important; }
+  }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-container px-4 lg:px-8; }
+  .text-hero { @apply text-[38px] leading-[1.15] font-bold tracking-tight lg:text-[60px] lg:leading-[1.1]; }
+  .skeleton { animation: pulse-soft 1.4s ease-in-out infinite; background: var(--surface-secondary); border-radius: 8px; }
+  .skeleton-dark { animation: pulse-soft 1.4s ease-in-out infinite; background: var(--background-secondary); border-radius: 8px; }
+}
+
+@layer utilities {
+  .transition-ui { transition: background-color 180ms, color 180ms, border-color 180ms, opacity 180ms, transform 180ms; }
+  .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .perspective-stage { perspective: 1200px; }
+  .preserve-3d { transform-style: preserve-3d; }
+  .animate-marquee { animation: marquee 28s linear infinite; }
+  .hover-pause:hover { animation-play-state: paused; }
+  .animate-float-slow { animation: float-y 5.5s ease-in-out infinite; }
+  .animate-float-delayed { animation: float-y 6.5s ease-in-out 1.2s infinite; }
+  .animate-eq { animation: eq-bar 0.9s ease-in-out infinite alternate; }
+  .animate-scan { animation: scan-line 3.4s ease-in-out infinite; }
+  .animate-pulse-ring { animation: pulse-ring 2.4s ease-out infinite; }
+  .bg-stage-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .card-3d-light {
+    transform-style: preserve-3d;
+    box-shadow:
+      0 6px 0 0 color-mix(in srgb, var(--primary) 72%, var(--background)),
+      0 18px 36px -12px color-mix(in srgb, var(--background) 85%, transparent);
+  }
+  .card-3d-dark {
+    transform-style: preserve-3d;
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, var(--primary) 28%, transparent),
+      0 6px 0 0 color-mix(in srgb, var(--background) 88%, var(--border-dark)),
+      0 20px 40px -14px color-mix(in srgb, var(--background) 88%, transparent);
+  }
+  .z-layer-back { transform: translateZ(-18px); }
+  .z-layer-1 { transform: translateZ(14px); }
+  .z-layer-2 { transform: translateZ(28px); }
+  .z-layer-3 { transform: translateZ(44px); }
+  .animate-orbit-slow { animation: orbit-spin 18s linear infinite; }
+}
+
+@keyframes pulse-soft { 50% { opacity: .55; } }
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+
+@keyframes eq-bar {
+  0% { transform: scaleY(0.28); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes scan-line {
+  0%, 100% { transform: translateY(0%); opacity: 0.35; }
+  50% { transform: translateY(520%); opacity: 0.95; }
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  70% { transform: scale(1.45); opacity: 0; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes orbit-spin {
+  from { transform: rotateX(66deg) rotateZ(0deg); }
+  to { transform: rotateX(66deg) rotateZ(360deg); }
+}

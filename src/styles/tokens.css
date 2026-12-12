@@ -1,0 +1,30 @@
+/* Design tokens — sursă unică pentru toate modulele (Public, Brand, Creator), conform DESIGN.md §2.
+   Nu adăuga culori locale în componente; folosește clasele semantice din tema Tailwind (index.css). */
+:root {
+  --background: #382A34;
+  --background-secondary: #493641;
+  --surface: #FFFFFF;
+  --surface-secondary: #F8F4F6;
+  --primary: #D49BAE;
+  --primary-hover: #C58A9F;
+  --primary-light: #F2DCE4;
+  --text-on-dark: #FFFFFF;
+  --text-on-light: #382A34;
+  --muted-on-dark: #C5B5BF;
+  --muted-on-light: #806A76;
+  --border-dark: #5D4957;
+  --border-light: #EADDE3;
+  --success: #246B50;
+  --warning: #805517;
+  --error: #A83249;
+  --radius: 16px;
+  --font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif;
+
+  /* Inel de focus: roz pe fundal închis (5.87:1). Pe suprafețe albe comută pe Dark Plum. */
+  --ring: var(--primary);
+
+  /* Derivate (nu culori noi): fundaluri discrete pentru stări semantice pe suprafețe albe. */
+  --success-light: color-mix(in srgb, var(--success) 10%, var(--surface));
+  --warning-light: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  --error-light: color-mix(in srgb, var(--error) 9%, var(--surface));
+}
