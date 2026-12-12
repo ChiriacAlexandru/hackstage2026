@@ -4,9 +4,7 @@ import { DashboardLayout } from '@/shared/layout/DashboardLayout';
 import { brandNav } from '@/shared/layout/nav';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import Onboarding from './pages/Onboarding';
-import DemoDashboard from './pages/Dashboard';
 import Dashboard from '@/shared/layout/AccountDashboard';
-import { USE_MOCK } from '@/config/app';
 import LiveMarketplace from '@/features/public/pages/LiveMarketplace';
 import Matching from './pages/Matching';
 import Products from './pages/Products';
@@ -31,7 +29,6 @@ export const brandRoutes: RouteObject[] = [{ element: <RequireAuth role="brand" 
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: 'dashboard', element: <Dashboard /> },
-      ...(USE_MOCK ? [{ path: 'dashboard/demo', element: <DemoDashboard /> }] : []),
       { path: 'notifications', element: <NotificationsPage audience="brand" /> },
       { path: 'discover', element: <LiveMarketplace /> },
       { path: 'matching', element: <Matching /> },

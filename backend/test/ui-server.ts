@@ -1,3 +1,4 @@
+import { getStorageToken } from '@nestjs/throttler';
 import 'reflect-metadata';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
@@ -49,6 +50,9 @@ async function main() {
     }),
   };
   const mod = await Test.createTestingModule({ imports: [AppModule] })
+    // Browser suites share one IP; rate limiting is verified by the backend integration tests.
+    .overrideProvider(getStorageToken())
+    .useValue({increment: async () => ({totalHits:1,timeToExpire:60,isBlocked:false,timeToBlockExpire:0})})
     .overrideProvider(Database)
     .useValue(db)
     .overrideProvider(CREATIVE_PROVIDER)

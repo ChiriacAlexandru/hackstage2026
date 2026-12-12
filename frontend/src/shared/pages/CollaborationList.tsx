@@ -19,7 +19,7 @@ export default function CollaborationList({ view, offer }: {
   view: 'brand' | 'creator' | 'requests';
   offer?: (onSent: () => void, items: Collaboration[]) => ReactNode;
 }) {
-  const r = useResource(getCollaborations, [], { liveOnly: true });
+  const r = useResource(getCollaborations, []);
   const brand = view === 'brand';
   const requests = view === 'requests';
   const [tab, setTab] = useState<string>(requests ? 'invited' : 'all');
@@ -52,7 +52,7 @@ export default function CollaborationList({ view, offer }: {
   }
 
   return <>
-    <PageHeader demo={false} title={brand ? 'Colaborări clasice' : requests ? 'Cereri primite' : 'Colaborări'}
+    <PageHeader title={brand ? 'Colaborări clasice' : requests ? 'Cereri primite' : 'Colaborări'}
       description={requests ? 'Verifică oferta și instrucțiunile înainte să accepți.' : 'Urmărește livrările și feedbackul. Sumele reprezintă onorarii propuse. Plățile se gestionează separat.'}
       actions={<div className="flex flex-wrap gap-2">
         <Button tone="dark" variant="secondary" onClick={r.reload}>Actualizează</Button>

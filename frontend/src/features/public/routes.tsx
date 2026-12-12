@@ -7,12 +7,10 @@ import LandingPage from './pages/LandingPage';
 import LiveMarketplace from './pages/LiveMarketplace';
 
 const PublishedProfile = lazy(() => import('./pages/PublishedProfile'));
-const CreatorProfilePage = lazy(() => import('./pages/CreatorProfilePage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
-const DemoHubPage = lazy(() => import('./pages/DemoHubPage'));
 const LegalPage = lazy(() => import('./pages/LegalPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
@@ -52,11 +50,9 @@ export const publicRoutes: RouteObject[] = [
       { path: '/how-it-works', element: withSuspense(<HowItWorksPage />) },
       { path: '/faq', element: withSuspense(<FaqPage />) },
       { path: '/contact', element: withSuspense(<ContactPage />) },
-      { path: '/demo', element: withSuspense(<DemoHubPage />) },
       { path: '/legal', element: withSuspense(<LegalPage />) },
       { path: '/c/:slug', element: <CreatorAlias legacy /> },
       { path: '/creators/:username', element: withSuspense(<PublishedProfile />) },
-      { path: '/demo/profile/:handle', element: withSuspense(<CreatorProfilePage />) },
       { path: '/:handle', element: <CreatorAlias /> },
       { path: '*', element: withSuspense(<NotFoundPage />) },
     ],

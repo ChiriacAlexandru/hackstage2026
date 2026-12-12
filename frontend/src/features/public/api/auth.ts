@@ -1,11 +1,6 @@
 import type { BrandCompany } from '@/features/brand/api/types';
-/**
- * Autentificare și contact. Fără backend, funcțiile simulează răspunsuri (DEMO) prin demoStore.
- */
-import { AUTH_API_BASE_URL, USE_MOCK } from '@/config/app';
-import { demoStore } from '@/core/demoStore';
-import { ApiError, http } from './client';
-import { delay } from '../mocks/delay';
+import { AUTH_API_BASE_URL } from '@/config/app';
+import { ApiError } from './client';
 
 export interface LoginInput { email: string; password: string; remember: boolean }
 export interface BrandRegistration {
@@ -16,7 +11,7 @@ export interface CreatorRegistration {
   displayName: string; username: string; email: string; password: string;
   mainPlatform: string; category: string; acceptTerms: boolean; isAdult: boolean;
 }
-export interface AuthResult { userId: string; accountType: 'brand' | 'creator'; demo: boolean; emailSent?: boolean; requiresVerification?: boolean }
+export interface AuthResult { userId: string; accountType: 'brand' | 'creator'; emailSent?: boolean; requiresVerification?: boolean }
 export interface ContactInput {
   name: string;
   email: string;
@@ -68,8 +63,4 @@ export const saveProfile = (role: 'brand'|'creator', data: unknown) => post('/pr
 export const getMe = () => authHttp<AuthUser>('/auth/me');
 export const logoutSession = () => post<void>('/auth/logout', {});
 
-export async function submitContactInquiry(input: ContactInput): Promise<void> {
-  if (!USE_MOCK) return http('/support/contact', { method: 'POST', body: JSON.stringify(input) });
-  await delay(400);
-  demoStore.submitContactInquiry(input);
-}
+export const submitContactInquiry = (input: ContactInput) => post<void>('/support/contact', input);

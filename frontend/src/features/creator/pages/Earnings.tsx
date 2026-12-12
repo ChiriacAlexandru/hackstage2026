@@ -19,13 +19,13 @@ async function getEarnings():Promise<Entry[]> {
 }
 
 export default function Earnings() {
-  const r = useResource(getEarnings,[],{liveOnly:true});
+  const r = useResource(getEarnings,[]);
   const [filter,setFilter] = useState<'all'|Entry['kind']>('all');
   const visible = r.data.filter(entry=>filter==='all' || entry.kind===filter);
   const sum = (statuses:string[]) => r.data.filter(entry=>statuses.includes(entry.status))
     .reduce((total,entry)=>total+Number(entry.amountBani),0)/100;
   return <>
-    <PageHeader demo={false} title="Venituri" description="Onorariile brute din colaborări și taxele propuse pentru licențe."
+    <PageHeader title="Venituri" description="Onorariile brute din colaborări și taxele propuse pentru licențe."
       actions={<Button tone="dark" variant="secondary" onClick={r.reload}>Actualizează</Button>} />
     <ResourceView {...r}>
       <div className="mb-5 grid gap-4 sm:grid-cols-3">

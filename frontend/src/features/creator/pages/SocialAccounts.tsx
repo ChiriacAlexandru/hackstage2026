@@ -67,7 +67,7 @@ export default function SocialAccounts() {
   const result = useAsync(()=>authHttp<Account[]>(path),[]);
   const channel=result.data?.find(a=>a.platform==='youtube')?.youtubeChannel;
   return <>
-    <PageHeader demo={false} title="Conturi social media" description="Asociază linkurile profilurilor cu contul tău de creator. Autorizează platformele configurate pentru a importa datele contului." />
+    <PageHeader title="Conturi social media" description="Asociază linkurile profilurilor cu contul tău de creator. Autorizează platformele configurate pentru a importa datele contului." />
     <Card className="mb-5 space-y-3">
       <h2 className="font-semibold">Conectare YouTube</h2>
       {params.get('youtube')==='error' && <p role="alert">Conectarea YouTube a eșuat sau a fost anulată.</p>}

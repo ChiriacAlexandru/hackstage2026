@@ -1,7 +1,6 @@
 export * from './Button';
 export * from './Card';
 export * from './Badge';
-export * from './DemoTag';
 export * from './Avatar';
 export * from './PageHeader';
 export * from './Field';

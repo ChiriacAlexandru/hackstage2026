@@ -32,7 +32,7 @@ async function options() {
 function OfferForm({ initial, items, close, sent }: {
   initial: string | null; items: Collaboration[]; close: () => void; sent: () => void;
 }) {
-  const r = useResource<Awaited<ReturnType<typeof options>>>(options, {campaigns:[],creators:[],today:''}, {liveOnly:true});
+  const r = useResource<Awaited<ReturnType<typeof options>>>(options, {campaigns:[],creators:[],today:''});
   const [selected, setSelected] = useState(initial ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

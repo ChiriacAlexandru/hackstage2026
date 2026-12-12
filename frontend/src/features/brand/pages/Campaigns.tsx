@@ -17,14 +17,14 @@ const statusMeta: Record<CampaignStatus, { label: string; tone: 'success' | 'war
 const typeLabel = { ai_ads: 'Reclame AI', classic: 'Colaborări clasice', hybrid: 'Hibrid (AI + Clasic)' };
 
 export default function Campaigns() {
-  const r = useResource<BrandCampaign[]>(brandApi.getCampaigns, [], { liveOnly: true });
+  const r = useResource<BrandCampaign[]>(brandApi.getCampaigns, []);
   const [tab, setTab] = useState<'all' | CampaignStatus>('all');
 
   const items = tab === 'all' ? r.data : r.data.filter((c) => c.status === tab);
 
   return (
     <>
-      <PageHeader demo={false}
+      <PageHeader
         title="Campanii publicitare"
         description="Urmărește starea, bugetul și perioada campaniilor tale."
         actions={<LinkButton to="/brand/campaigns/new" tone="dark" icon={<PlusCircle size={18} aria-hidden />}>Creare campanie</LinkButton>}

@@ -26,7 +26,7 @@ Frontend: http://localhost:5173. API: http://localhost:3000/api. Vite trimite `/
 
 Implicit, `EMAIL_TRANSPORT=file` scrie emailurile în `backend/.mail/*.json`, pentru dezvoltare fără chei externe. Linkurile nu sunt returnate prin API. Pentru emailuri reale setează `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` și `EMAIL_FROM` cu un expeditor verificat în Resend. În producție sunt obligatorii Resend, HTTPS și `NODE_ENV=production` (cookie Secure). Configurează un reverse proxy care servește frontendul și `/api` pe același site și setează `FRONTEND_URL` exact la originea frontendului. Nu pune secrete în variabile `VITE_*`.
 
-Auth, identitatea brandului, produsele, campaniile, invitațiile de campanie, restricțiile creatorilor, consimțământul pentru AI și scenariile AI Studio folosesc API real indiferent de `VITE_USE_MOCK`. Comutatorul rămâne pentru celelalte module demonstrative ale colegilor, inclusiv indicatorii din dashboard și fluxurile financiare. Datele demo nu sunt importate în tabelele AI Studio și nu sunt trimise către OpenAI.
+Modulele implementate folosesc exclusiv API-urile reale. Frontendul nu mai include date demonstrative sau un comutator pentru mock-uri. Modulele fara backend afiseaza indisponibilitatea.
 
 ## Contract API
 
@@ -195,6 +195,15 @@ Flux clasic: profil creator publicat si email confirmat -> produs brand -> campa
 
 Flux AI: creatorul accepta invitatia, semneaza acordul specific colaborarii in Licentiere si aproba versiunea scenariului in Aprobari. Contractele independente din /licenses apar separat in aceeasi pagina a creatorului; ele nu acorda automat permisiune pentru AI Studio. Profilul brandului sincronizeaza descrierea, tonul si publicul cu datele folosite de AI.
 
-Creditele si documentele de facturare folosesc PostgreSQL. Incarcarea creditelor este o simulare disponibila exclusiv cu NODE_ENV=development; nu exista procesare reala de plati. Productia video ramane neimplementata (501). OAuth necesita cheile din backend/.env.example. Statisticile si celelalte module demonstrative raman explicit demo.
+Creditele si documentele de facturare folosesc PostgreSQL. Incarcarea creditelor este o simulare disponibila exclusiv cu NODE_ENV=development; nu exista procesare reala de plati. Productia video ramane neimplementata (501). OAuth necesita cheile din backend/.env.example. Statisticile si modulele fara backend afiseaza indisponibilitatea.
 
 Validare integrare: `npm run lint`, `npm run build`, `npm test` cu TEST_DATABASE_URL si `npm run test:ui`. Testul HTTP acopera si fluxul complet de colaborare, mesageria, veniturile, bugetul si tranzitiile campaniei. Testele de browser verifica AI Studio si editarea drafturilor. Providerul AI este inlocuit in teste; nu se fac apeluri OpenAI platite.
+
+
+## Frontend fara date demonstrative
+
+Frontendul foloseste exclusiv API-urile reale. Store-ul local de prototip, seturile de profiluri/date fictive, Hub Demo, rutele dashboard/demo si comutatorul de stari simulate au fost eliminate. Configuratia VITE_USE_MOCK nu mai este folosita; datele vechi din browser sunt eliminate la pornire.
+
+Marketplace-ul, profilurile, produsele, campaniile, colaborarile, mesajele, licentele si AI Studio folosesc datele serverului. Listele goale raman goale, iar erorile API nu produc date alternative. Analiza continutului/audientei, digital twin, matching AI, biblioteca media, notificarile, setarile creatorului si contactul afiseaza indisponibilitatea pana la implementarea backendului. Profilul creatorului se configureaza prin formularul real de profil.
+
+Nu exista butoane pentru alimentari simulate, preturi/comisioane fictive sau incasari calculate in frontend. Creditele afiseaza soldul si istoricul primite de la server. Inregistrarile deja persistate in baza de date nu sunt sterse de aceasta modificare.

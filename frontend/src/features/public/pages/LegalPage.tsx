@@ -24,7 +24,7 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     'Folosim cookie-uri strict necesare pentru autentificare și securitate. Cookie-urile de analiză sau marketing se activează doar cu acordul tău.',
   ] },
   { id: 'plati', title: '5. Plăți, comisioane și rambursări', body: [
-    'Plățile pentru colaborări sunt ținute în escrow până la livrare sau aprobare. Comisioanele platformei sunt afișate înainte de plată, pe pagina de prețuri și în fiecare comandă.',
+    'Procesarea platilor nu este disponibila inca. Onorariile afisate sunt valori contractuale, fara transfer automat de bani.',
     'Creditele pentru conversațiile la care creatorul nu răspunde în 7 zile se returnează automat.',
   ] },
 ]

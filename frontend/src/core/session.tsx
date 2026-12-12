@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { getMe, logoutSession } from '@/features/public/api/auth';
-import { SessionContext, useSession, type DemoSession } from './sessionContext';
-export { useSession, type DemoSession, type UserRole } from './sessionContext';
+import { SessionContext, useSession, type Session } from './sessionContext';
+export { useSession, type Session, type UserRole } from './sessionContext';
 
 export function SessionProvider({children}:{children:ReactNode}) {
- const [session,setSession]=useState<DemoSession>({role:'guest'});
+ const [session,setSession]=useState<Session>({role:'guest'});
  const [loading,setLoading]=useState(true);
  const refresh=useCallback(async()=>{ try { const u=await getMe(); setSession({role:u.role,email:u.email,displayName:u.displayName,userId:u.id,profile:u.profile,avatar:u.avatar,details:u.details,emailVerified:u.emailVerified}); } catch {setSession({role:'guest'});} finally {setLoading(false);} },[]);
  useEffect(()=>{void refresh();},[refresh]);

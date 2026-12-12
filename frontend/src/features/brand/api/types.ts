@@ -226,7 +226,6 @@ export interface CreditLedgerItem {
 }
 
 export interface BrandCreditsData {
-  simulationEnabled?: boolean;
   balance: number;
   monthlyIncluded: number;
   usedThisMonth: number;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Card, Checkbox, ChipGroup, DemoTag, Logo, Notice, SelectField, TextArea, TextField, cn } from '@/shared/components';
+import { Button, Card, Checkbox, ChipGroup, Logo, Notice, SelectField, TextArea, TextField, cn } from '@/shared/components';
 import { brandApi } from '../api/client';
 
 const steps = ['Date companie', 'Public și obiective', 'Primul produs', 'Confirmare'];
@@ -20,8 +20,8 @@ export default function Onboarding() {
     targetAudience: '',
     objectives: ['Lansare produs', 'Reclame AI scalabile'] as string[],
     productName: '',
-    productCategory: 'Beauty',
-    productPrice: '149',
+    productCategory: '',
+    productPrice: '',
     productDesc: '',
     terms: false,
   });
@@ -75,7 +75,6 @@ export default function Onboarding() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Logo to="/" />
           <div className="flex items-center gap-3">
-            <DemoTag tone="dark" />
             <Link to="/brand/dashboard" className="inline-flex min-h-11 items-center text-caption font-semibold text-muted-dark underline underline-offset-4 hover:text-on-dark">
               Completez mai târziu
             </Link>

@@ -1,5 +1,4 @@
 import { useSession } from '@/core/session';
-import { USE_MOCK } from '@/config/app';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '@/features/public/shared/lib/labels';
 import { Card, CardHeader, LinkButton, PageHeader } from '@/shared/components';
 
@@ -27,7 +26,7 @@ export default function AccountDashboard() {
 
   return (
     <>
-      <PageHeader demo={false} actions={
+      <PageHeader actions={
         <LinkButton tone="dark" to={profile.role === 'brand' ? '/brand/settings' : '/creator/profile'}>Editează profilul</LinkButton>
       } title={`Bună, ${name?.trim().split(/\s+/)[0] || 'bine ai venit'}!`}
         description={profile.role === 'brand' ? profile.companyName : '@' + profile.username} />
@@ -47,12 +46,7 @@ export default function AccountDashboard() {
           <CardHeader title="Contul meu" />
           <p className="break-words font-semibold">{session.email}</p>
           <p className="mt-1 text-caption text-muted-light">{session.emailVerified ? 'Email confirmat' : 'Email neconfirmat'}</p>
-          {USE_MOCK && (
-            <div className="mt-5 space-y-3 border-t border-border-light pt-4">
-              <p className="text-caption text-muted-light">Campaniile și statisticile folosesc date demonstrative. Activitatea simulată nu se salvează în cont.</p>
-              <LinkButton to={`/${profile.role}/dashboard/demo`} variant="secondary">Vezi exemplul demo</LinkButton>
-            </div>
-          )}
+
         </Card>
       </div>
     </>

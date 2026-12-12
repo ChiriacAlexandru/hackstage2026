@@ -24,7 +24,7 @@ export default function Profile() {
   }
 
   return <>
-    <PageHeader demo={false} title="Profil de creator" description="Alege ce vrei să vadă vizitatorii paginii tale." />
+    <PageHeader title="Profil de creator" description="Alege ce vrei să vadă vizitatorii paginii tale." />
     <div className="grid gap-6 xl:grid-cols-3">
       <form className="min-w-0 xl:col-span-2" onSubmit={event => {
         event.preventDefault();

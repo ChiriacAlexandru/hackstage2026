@@ -14,7 +14,7 @@ const groups: Array<[Service['type'], string, string]> = [
 const blank: Service = { id: '', name: '', type: 'classic', description: '', price: 0, unit: 'per livrabil', deliveryDays: 7, active: true };
 
 export default function Services() {
-  const r = useResource<Service[]>(creatorApi.getServices, [], false);
+  const r = useResource<Service[]>(creatorApi.getServices, []);
   const [edit, setEdit] = useState<Service>();
   const [err, setErr] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -46,7 +46,7 @@ export default function Services() {
 
   return (
     <>
-      <PageHeader demo={false} title="Servicii și tarife" description="Serviciile active apar pe profilul tău public." actions={<Button tone="dark" icon={<Plus size={18} aria-hidden />} onClick={() => { setErr(undefined); setEdit(blank); }}>Adaugă serviciu</Button>} />
+      <PageHeader title="Servicii și tarife" description="Serviciile active apar pe profilul tău public." actions={<Button tone="dark" icon={<Plus size={18} aria-hidden />} onClick={() => { setErr(undefined); setEdit(blank); }}>Adaugă serviciu</Button>} />
       {msg && <Notice className="mb-4">{msg}</Notice>}
       <ResourceView {...r}>
         {r.data.length === 0 ? <EmptyState title="Nu ai servicii definite" description="Adaugă cel puțin un serviciu ca brandurile să-ți poată trimite cereri." action={<Button onClick={() => setEdit(blank)}>Adaugă serviciu</Button>} /> : (
@@ -89,7 +89,6 @@ export default function Services() {
             <TextField label="Unitate" value={edit.unit} onChange={(e) => setEdit({ ...edit, unit: e.target.value })} />
             <TextField label="Termen livrare (zile)" type="number" min={1} value={edit.deliveryDays ?? ''} onChange={(e) => setEdit({ ...edit, deliveryDays: Number(e.target.value) || undefined })} />
             <TextArea className="sm:col-span-2" label="Descriere" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-            {edit.price > 0 && edit.type !== 'message' && <p className="text-caption text-muted-light sm:col-span-2">Primești aproximativ <strong className="text-on-light">{fmtMoney(edit.price * 0.85)}</strong> după comisionul de 15%.</p>}
           </div>
         )}
       </Modal>

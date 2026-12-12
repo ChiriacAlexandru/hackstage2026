@@ -39,7 +39,7 @@ function printDocument(document:Document) {
 }
 
 export default function BillingPage() {
-  const resource = useResource(loadBilling,null,{liveOnly:true});
+  const resource = useResource(loadBilling,null);
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
   async function save(event:FormEvent<HTMLFormElement>) {
@@ -56,7 +56,7 @@ export default function BillingPage() {
     finally {setBusy(false);}
   }
   return <>
-    <PageHeader demo={false} title="Facturi și tranzacții"
+    <PageHeader title="Facturi și tranzacții"
       description="Datele de facturare și confirmările încărcărilor de test." />
     {notice && <p className="mb-4" role="status">{notice}</p>}
     <ResourceView {...resource}>

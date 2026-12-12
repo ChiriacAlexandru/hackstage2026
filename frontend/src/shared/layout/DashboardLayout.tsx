@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Compass, FlaskConical, LogOut, Menu, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Compass, LogOut, Menu, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { USE_MOCK } from '@/config/app';
-import { demoStore, useDemoStore } from '@/core/demoStore';
 import { useSession } from '@/core/session';
-import { useDemoState, type DemoState } from '@/shared/hooks/useResource';
 import { Avatar, Logo, cn } from '@/shared/components';
 import type { NavItem } from './nav';
 
@@ -25,9 +22,6 @@ export function DashboardLayout({
   const mainRef = useRef<HTMLElement>(null);
 
   const { session, logout } = useSession();
-  const isDemo = USE_MOCK && !/^\/(creator\/(dashboard|profile|social-accounts|services)|brand\/(dashboard|settings|discover|favorites|products))\/?$/.test(pathname);
-  useDemoStore();
-  const badges = isDemo ? (role === 'brand' ? demoStore.getBrandBadges() : demoStore.getCreatorBadges()) : undefined;
   const userName = session.displayName || session.email || '';
   const userRoleLabel = role === 'brand' ? 'Brand' : 'Creator';
 
@@ -64,8 +58,8 @@ export function DashboardLayout({
           <div key={g.group} className="mb-5">
             <p className="mb-1 px-3 text-caption font-semibold text-muted-dark">{g.group}</p>
             <ul className="space-y-0.5">
-              {g.items.map(({ to, label, icon: Icon, badgeKey }) => {
-                const count = badgeKey && badges?.[badgeKey];
+              {g.items.map(({ to, label, icon: Icon }) => {
+
                 return (
                   <li key={to}>
                     <NavLink
@@ -77,21 +71,11 @@ export function DashboardLayout({
                         )
                       }
                     >
-                      {({ isActive }) => (
+                      {() => (
                         <>
                           <Icon size={20} strokeWidth={1.75} aria-hidden />
                           <span className="flex-1 truncate">{label}</span>
-                          {!!count && (
-                            <span
-                              className={cn(
-                                'rounded-pill px-2 text-caption font-semibold',
-                                isActive ? 'bg-on-light text-on-dark' : 'bg-primary text-on-light',
-                              )}
-                            >
-                              {count}
-                              <span className="sr-only"> noi</span>
-                            </span>
-                          )}
+
                         </>
                       )}
                     </NavLink>
@@ -111,13 +95,7 @@ export function DashboardLayout({
           <Compass size={18} strokeWidth={1.75} aria-hidden />
           <span className="truncate">Marketplace public</span>
         </Link>
-        <Link
-          to="/demo"
-          className="flex min-h-11 items-center gap-3 rounded-control px-3 text-caption font-medium text-muted-dark transition-ui hover:bg-background hover:text-on-dark"
-        >
-          <Sparkles size={18} strokeWidth={1.75} aria-hidden />
-          <span className="truncate">Hub Demo & Fluxuri</span>
-        </Link>
+
         <button
           type="button"
           onClick={handleLogout}
@@ -167,15 +145,7 @@ export function DashboardLayout({
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {isDemo && <DemoStateSwitcher />}
-          {isDemo && <Link
-            to={`/${role}/notifications`}
-            className="relative inline-flex size-11 items-center justify-center rounded-control text-on-dark transition-ui hover:bg-background-secondary"
-            aria-label="Notificări demo"
-          >
-            <Bell size={20} strokeWidth={1.75} aria-hidden />
 
-          </Link>}
           <div className="flex items-center gap-2 pl-1">
             <Avatar className="size-9" src={session.avatar} name={userName} size={36} />
             <div className="hidden leading-tight sm:block">
@@ -189,57 +159,6 @@ export function DashboardLayout({
       <main id="main" ref={mainRef} tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
         <Outlet />
       </main>
-    </div>
-  );
-}
-
-/** Doar în modul demo: forțează starea paginilor și permite resetarea datelor demo. */
-function DemoStateSwitcher() {
-  const { demoState, setDemoState } = useDemoState();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const opts: Array<[DemoState, string]> = [
-    ['live', 'Date demo'],
-    ['loading', 'Încărcare'],
-    ['empty', 'Gol'],
-    ['error', 'Eroare'],
-  ];
-
-  const resetDemo = () => {
-    demoStore.resetDemoData();
-    setDemoState('live');
-    toast.success('Datele demo au fost resetate la starea inițială.');
-    navigate(pathname, { replace: true });
-    window.location.reload();
-  };
-
-  return (
-    <div className="flex items-center gap-1.5">
-      <label className="flex items-center gap-1.5 text-caption text-muted-dark">
-        <FlaskConical size={16} aria-hidden />
-        <span className="hidden xl:inline">Stare demo</span>
-        <select
-          value={demoState}
-          onChange={(e) => setDemoState(e.target.value as DemoState)}
-          className="min-h-11 rounded-control border border-muted-dark bg-background px-2 text-caption font-semibold text-on-dark"
-          aria-label="Stare demo a paginii"
-        >
-          {opts.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        onClick={resetDemo}
-        title="Resetează datele demo"
-        aria-label="Resetează datele demo"
-        className="inline-flex size-11 items-center justify-center rounded-control border border-border-dark text-muted-dark transition-ui hover:bg-background-secondary hover:text-on-dark"
-      >
-        <RotateCcw size={16} aria-hidden />
-      </button>
     </div>
   );
 }

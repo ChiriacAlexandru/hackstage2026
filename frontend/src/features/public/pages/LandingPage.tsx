@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
   CheckCircle2,
   Layers,
   ShieldCheck,
@@ -29,7 +28,6 @@ const MARQUEE_ITEMS = [
   'Căutare în marketplace',
   'Aprobare Obligatorie pe Fiecare Reclamă',
   'Zero Spam · Mesaje cu Credite',
-  'Plăți în Escrow Securizat',
   'Brand Safety Verificat',
 ];
 
@@ -80,9 +78,6 @@ export default function LandingPage() {
                 </ButtonLink>
                 <ButtonLink to="/register/creator" variant="outlineDark" size="lg">
                   Sunt creator
-                </ButtonLink>
-                <ButtonLink to="/demo" variant="ghostDark" size="lg">
-                  Încearcă Hub Demo <ArrowRight className="h-4 w-4" aria-hidden />
                 </ButtonLink>
               </div>
             </div>
@@ -207,13 +202,10 @@ export default function LandingPage() {
             <Reveal>
               <p className="text-sm font-semibold uppercase tracking-wider text-primary">Analiză AI 3D</p>
               <h2 id="ai-title" className="text-h1 mt-2 max-w-2xl text-ondark">
-                Mai mult decât urmăritori: <span className="text-primary">înțelegem conținutul și publicul</span>
+                Scenarii AI cu <span className="text-primary">context si control</span>
               </h2>
             </Reveal>
             <AiFeatureCards />
-            <p className="mt-6 text-caption text-ondark-muted">
-              Scorurile sunt estimări care te ajută să decizi; nu garantează rezultatele unei campanii.
-            </p>
           </div>
         </section>
 
@@ -295,21 +287,18 @@ export default function LandingPage() {
                         AI Studio Live
                       </span>
                       <span className="rounded-full border border-line-dark bg-canvas px-3 py-1 text-caption font-semibold text-ondark shadow-sm">
-                        Escrow 100%
+                        Acord explicit
                       </span>
                     </div>
                     <h2 className="text-h1 z-layer-1 mt-5">
                       Începe cu <span className="text-primary">prima căutare</span>
                     </h2>
                     <p className="z-layer-1 mx-auto mt-3 max-w-xl text-[17px] text-ondark-muted">
-                      Creează cont gratuit sau testează acum toate panourile sincronizate în Hub Demo. Plătești doar credite pentru mesaje și comision la colaborări încheiate.
+                      Creează un cont pentru a descoperi creatorii publicați și a gestiona colaborările.
                     </p>
                     <div className="z-layer-3 mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                       <ButtonLink to="/register" variant="light" size="lg">
                         Creează cont
-                      </ButtonLink>
-                      <ButtonLink to="/demo" variant="accent" size="lg">
-                        Deschide Hub Demo
                       </ButtonLink>
                       <ButtonLink to="/pricing" variant="outlineDark" size="lg">
                         Vezi prețurile

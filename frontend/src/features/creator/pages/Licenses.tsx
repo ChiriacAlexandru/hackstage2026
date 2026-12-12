@@ -71,7 +71,7 @@ function AiLicenses() {
           <div className="space-y-5">
             <p><strong>{consentFor.brand}</strong> solicită dreptul de a genera reclame cu AI pentru <strong>{consentFor.product}</strong>, în condițiile de mai jos.</p>
             <LicenseTerms l={consentFor} />
-            <p className="rounded-control bg-surface-secondary p-4 text-caption">Vei primi <strong>{fmtMoney(consentFor.fee * 0.85)}</strong> (după comisionul de 15%). Fiecare reclamă generată trebuie aprobată de tine înainte de publicare. Restricțiile tale de categorii și branduri se aplică automat.</p>
+            <p className="rounded-control bg-surface-secondary p-4 text-caption">Onorariu brut: <strong>{fmtMoney(consentFor.fee)}</strong> Plata se gestionează separat. Fiecare reclamă generată trebuie aprobată de tine înainte de publicare. Restricțiile tale de categorii și branduri se aplică automat.</p>
             <fieldset className="space-y-4">
               <legend className="mb-2 font-semibold">Consimțământ separat pentru fiecare element</legend>
               {consentFor.assets.includes('image') && <Checkbox label="Sunt de acord cu folosirea imaginii mele" description="Doar pentru produsul, canalele, teritoriul și perioada de mai sus." checked={c.image} onChange={(e) => setC({ ...c, image: e.target.checked })} />}

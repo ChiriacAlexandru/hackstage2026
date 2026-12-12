@@ -22,11 +22,11 @@ async function chat<T>(id:string, body?:string, before?:string): Promise<T> {
 export default function Messages() {
   const {session} = useSession();
   const [params,setParams] = useSearchParams();
-  const threads = useResource(getCollaborations, [], {liveOnly:true});
+  const threads = useResource(getCollaborations, []);
   const options = threads.data.map(c=>({value:c.id,label:c.campaign+' · '+(session.role==='brand'?'@'+c.creator:c.brand)+' · '+c.service}));
   const selected = options.find(o=>o.value===params.get('collaboration'));
   return <>
-    <PageHeader demo={false} title="Mesagerie" description="Discută cu celălalt participant dintr-o colaborare." />
+    <PageHeader title="Mesagerie" description="Discută cu celălalt participant dintr-o colaborare." />
     <ResourceView {...threads}>
       {options.length ? <div className="space-y-4">
         <SelectField label="Conversație" value={selected?.value ?? ''}
@@ -40,7 +40,7 @@ export default function Messages() {
 }
 
 function Thread({id}: {id:string}) {
-  const thread = useResource(() => chat<Page>(id), {messages:[],hasMore:false}, {liveOnly:true});
+  const thread = useResource(() => chat<Page>(id), {messages:[],hasMore:false});
   const [draft,setDraft] = useState('');
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');

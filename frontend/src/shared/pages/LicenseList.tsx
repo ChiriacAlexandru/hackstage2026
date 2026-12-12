@@ -21,10 +21,10 @@ const list = () => request<License[]>();
 const creators = () => collabApi<CreatorOption[]>('/creators');
 
 export default function LicenseList({brand}: {brand:boolean}) {
-  const licenses = useResource(list, [], {liveOnly:true});
+  const licenses = useResource(list, []);
   const [offer, showOffer] = useState(false);
   return <>
-    <PageHeader demo={false} title="Licențe pentru imagine și voce"
+    <PageHeader title="Licențe pentru imagine și voce"
       description="Verifică drepturile solicitate, perioada și taxa propusă."
       actions={<div className="flex gap-2">
         <Button tone="dark" variant="secondary" onClick={licenses.reload}>Actualizează</Button>
@@ -41,7 +41,7 @@ export default function LicenseList({brand}: {brand:boolean}) {
 }
 
 function OfferForm({done}: {done:() => void}) {
-  const options = useResource(creators, [], {liveOnly:true});
+  const options = useResource(creators, []);
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest'}).format(new Date());

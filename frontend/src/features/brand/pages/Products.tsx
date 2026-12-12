@@ -242,7 +242,7 @@ export default function Products() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <Badge status="neutral" icon={false}>
-                {preview.category} · {preview.sku || 'SKU demo'}
+                {preview.category} · {preview.sku || 'Fara SKU'}
               </Badge>
               <span className="text-h3 font-bold">{fmtMoney(preview.price)}</span>
             </div>

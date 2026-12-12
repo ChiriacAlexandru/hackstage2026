@@ -4,9 +4,7 @@ import { DashboardLayout } from '@/shared/layout/DashboardLayout';
 import { creatorNav } from '@/shared/layout/nav';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import Onboarding from './pages/Onboarding';
-import DemoDashboard from './pages/Dashboard';
 import Dashboard from '@/shared/layout/AccountDashboard';
-import { USE_MOCK } from '@/config/app';
 import Profile from './pages/Profile';
 import SocialAccounts from './pages/SocialAccounts';
 import ContentAnalysis from './pages/ContentAnalysis';
@@ -32,7 +30,6 @@ export const creatorRoutes: RouteObject[] = [{ element: <RequireAuth role="creat
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: 'dashboard', element: <Dashboard /> },
-      ...(USE_MOCK ? [{ path: 'dashboard/demo', element: <DemoDashboard /> }] : []),
       { path: 'notifications', element: <NotificationsPage audience="creator" /> },
       { path: 'profile', element: <Profile /> },
       { path: 'social-accounts', element: <SocialAccounts /> },

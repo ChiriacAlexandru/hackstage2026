@@ -52,7 +52,7 @@ export default function LiveMarketplace({favoritesOnly=false}: {favoritesOnly?:b
   }
 
   return <section className="container-page py-8">
-    <PageHeader demo={false} title={favoritesOnly?'Creatorii favoriți':'Descoperă creatori'} />
+    <PageHeader title={favoritesOnly?'Creatorii favoriți':'Descoperă creatori'} />
     {!favoritesOnly && <Card className="mb-6">
       <form className="grid items-end gap-3 md:grid-cols-4" onSubmit={event=>{event.preventDefault();setFilters({...filters,q:draft,page:1});}}>
         <TextField label="Caută creatori" value={draft} maxLength={120} onChange={event=>setDraft({search,value:event.target.value})} />

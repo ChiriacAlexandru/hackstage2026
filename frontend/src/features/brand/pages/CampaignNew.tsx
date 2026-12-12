@@ -34,17 +34,16 @@ export default function CampaignNew({draft, onSaved}: {draft?: BrandCampaign; on
   const [productId, setProductId] = useState(draft?.productId ?? (params.get('product') || ''));
   const [objective, setObjective] = useState<BrandCampaign['objective']>(draft?.objective ?? ('Lansare produs'));
   const [type, setType] = useState<BrandCampaign['type']>(draft?.type ?? ('hybrid'));
-  const [budget, setBudget] = useState(draft ? String(draft?.budget) : '10000');
+  const [budget, setBudget] = useState(draft ? String(draft?.budget) : '500');
   const [startDate, setStartDate] = useState(draft?.startDate ?? (new Date().toISOString().slice(0, 10)));
   const [endDate, setEndDate] = useState(
     draft?.endDate ?? new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
   );
   const [channels, setChannels] = useState<string[]>(draft?.channels.map(p => platformLabel[p]) ?? ['Instagram', 'TikTok']);
   const [brief, setBrief] = useState(draft?.brief ?? (''));
-  const [targetAudience, setTargetAudience] = useState(draft?.targetAudience ?? 'Femei și bărbați 24–40 ani, urban România');
+  const [targetAudience, setTargetAudience] = useState(draft?.targetAudience ?? '');
   const [deliverablesText, setDeliverablesText] = useState(
-    draft?.deliverables.join('\n') ??
-    '2 × Reels 9:16\n3 × Story cu link produs\n2 × Reclame AI cu licență',
+    draft?.deliverables.join('\n') ?? '',
   );
   const [selectedCreatorIds, setSelectedCreatorIds] = useState<string[]>(
     draft?.creators.map(c => c.id) ?? (initialCreatorId ? [initialCreatorId] : []),

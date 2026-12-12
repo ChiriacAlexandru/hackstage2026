@@ -5,19 +5,8 @@ export const APP_NAME: string = import.meta.env.VITE_APP_NAME || 'Marketplace';
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '/api';
 
-/** Datele mock sunt separate de API și se activează explicit (DESIGN §9). */
-export const USE_MOCK: boolean =
-  (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false' && !import.meta.env.VITE_API_URL;
-
 export const ROUTER_MODE: 'hash' | 'browser' =
   import.meta.env.VITE_ROUTER === 'hash' ? 'hash' : 'browser';
-
-/** Costuri și parametri comerciali centralizați (valori demo configurabile). */
-export const MESSAGE_COST_CREDITS = 5;
-export const AI_VIDEO_COST_CREDITS = 15;
-export const AI_STATIC_COST_CREDITS = 8;
-export const AI_MATCHING_COST_CREDITS = 3;
-export const PLATFORM_COMMISSION_RATE = 15;
 
 export const fmtMoney = (v: number) =>
   new Intl.NumberFormat('ro-RO', {
@@ -48,5 +37,5 @@ export const fmtDateTime = (iso: string) =>
     month: 'short',
   }).format(new Date(iso));
 
-/** Auth always uses the real backend; other domains keep their own mock switch. */
-export const AUTH_API_BASE_URL = import.meta.env.VITE_AUTH_API_URL || "/api";
+/** API authentication uses the same server unless explicitly overridden. */
+export const AUTH_API_BASE_URL = import.meta.env.VITE_AUTH_API_URL || API_BASE_URL;

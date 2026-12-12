@@ -20,7 +20,7 @@ export default function CampaignDetail() {
 }
 
 function BrandCampaignView({ id }: { id: string }) {
-  const resource = useResource<BrandCampaign | null>(() => brandApi.getCampaign(id), null, { liveOnly: true });
+  const resource = useResource<BrandCampaign | null>(() => brandApi.getCampaign(id), null);
   const campaign = resource.data;
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest' }).format(new Date());
   let invitationBlocked = '';
@@ -52,7 +52,7 @@ function BrandCampaignView({ id }: { id: string }) {
   }
 
   return <>
-    <PageHeader demo={false} title={campaign?.name ?? 'Detalii campanie'} description={campaign?.productName}
+    <PageHeader title={campaign?.name ?? 'Detalii campanie'} description={campaign?.productName}
       actions={<LinkButton to="/brand/campaigns" tone="dark" variant="secondary">Înapoi la campanii</LinkButton>} />
     <ResourceView {...resource}>
       {campaign && <Card className="space-y-4">

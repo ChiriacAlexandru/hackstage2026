@@ -19,7 +19,7 @@ const FAQ: { group: string; items: { q: string; a: string }[] }[] = [
     { q: 'Ce date analizează AI-ul?', a: 'Conținutul public de pe conturile conectate (imagini, video, text), profilul vocii doar dacă activezi licențierea vocii, și statistici agregate de audiență. Detaliile sunt în Politica de confidențialitate.' },
   ] },
   { group: 'Plăți și cont', items: [
-    { q: 'Cum se fac plățile pentru colaborări?', a: 'Brandul plătește în avans, suma e ținută în escrow, iar creatorul o primește după livrare sau aprobarea reclamei, minus comisionul platformei.' },
+    { q: 'Cum se fac plățile pentru colaborări?', a: 'Platile reale nu sunt integrate inca. Veniturile afisate reprezinta onorarii contractuale.' },
     { q: 'Am uitat parola. Ce fac?', a: 'Folosește pagina „Resetare parolă”. Primești un link valabil 60 de minute.' },
   ] },
 ]
@@ -54,7 +54,7 @@ export default function FaqPage() {
           <Card>
             <h2 className="flex items-center gap-2 text-h3"><Mail className="h-5 w-5" aria-hidden />Nu ai găsit răspunsul?</h2>
             <p className="mt-2 text-[15px] text-onlight-muted">Echipa de suport răspunde în zilele lucrătoare.</p>
-            <p className="mt-4 rounded-control bg-surface-soft px-4 py-3 text-[15px] font-semibold">suport@marketplace.demo</p>
+            <p className="mt-4 rounded-control bg-surface-soft px-4 py-3 text-[15px] font-semibold">Canalul de suport va fi anuntat la lansare.</p>
             <ButtonLink to="/contact" variant="dark" fullWidth className="mt-4">Deschide formularul de contact</ButtonLink>
           </Card>
         </aside>

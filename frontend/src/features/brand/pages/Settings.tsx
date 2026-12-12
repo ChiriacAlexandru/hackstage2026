@@ -20,7 +20,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader demo={false} title="Setări companie" description="Date fiscale, identitate de brand și preferințe de notificare." />
+      <PageHeader title="Setări companie" description="Date fiscale, identitate de brand și preferințe de notificare." />
       <form className="max-w-3xl space-y-6" onSubmit={(e) => { e.preventDefault(); void save(form); }}>
         <fieldset disabled={saving} className="min-w-0 space-y-6">
           <Card>

@@ -10,7 +10,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Wrapper fetch pentru backend-ul real (folosit doar când VITE_USE_MOCK=false sau VITE_API_URL e setat). */
 export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     credentials: 'include',
