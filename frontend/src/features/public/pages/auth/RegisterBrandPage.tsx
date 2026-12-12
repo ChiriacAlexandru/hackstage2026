@@ -59,8 +59,8 @@ export default function RegisterBrandPage() {
       <SuccessState
         className="w-full max-w-md"
         title="Cont de brand creat"
-        description={`Confirmă adresa ${form.email} folosind linkul de verificare, apoi autentifică-te.`}
-        action={<ButtonLink to="/login">Autentificare</ButtonLink>}
+        description={`Ți-am trimis un email de confirmare la ${form.email}. Poți continua acum cu configurarea companiei. (Demo: nu se trimite niciun email real.)`}
+        action={<ButtonLink to="/brand/onboarding">Configurează profilul brandului</ButtonLink>}
       />
     )
   }

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Coins, MessageSquarePlus, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { MESSAGE_COST_CREDITS } from '@/config/app';
-import { useSession } from '@/core/session';
+import { useDemoStore } from '@/core/demoStore';
 import { useResource } from '@/shared/hooks/useResource';
 import { Avatar, Button, EmptyState, ErrorState, LinkButton, LoadingState, Modal, PageHeader, ResourceView, SelectField, TextArea, TextField, cn } from '@/shared/components';
 import { brandApi } from '../api/client';
@@ -15,14 +15,14 @@ const fmtTime = (iso: string) =>
 export default function Messages() {
   const [params, setParams] = useSearchParams();
   const requestedCreator = params.get('creator');
-  const {session} = useSession();
+  const store = useDemoStore();
 
   const r = useResource<BrandConversation[]>(brandApi.getConversations, []);
   const infRes = useResource<BrandInfluencer[]>(brandApi.getInfluencers, []);
 
   const [active, setActive] = useState<string>();
   const [newOpen, setNewOpen] = useState(false);
-  const [targetHandle, setTargetHandle] = useState('');
+  const [targetHandle, setTargetHandle] = useState('@ana.demo');
   const [topic, setTopic] = useState('');
   const [initialText, setInitialText] = useState('');
   const [creating, setCreating] = useState(false);
@@ -44,7 +44,7 @@ export default function Messages() {
         open(match.id);
       } else {
         setTargetHandle(normalized);
-        setTopic(`Propunere colaborare — ${session.displayName}`);
+        setTopic(`Propunere colaborare — ${store.company.name}`);
         setNewOpen(true);
       }
       setParams({}, { replace: true });
@@ -89,7 +89,7 @@ export default function Messages() {
         actions={
           <>
             <LinkButton to="/brand/credits" tone="dark" variant="secondary" icon={<Coins size={18} aria-hidden />}>
-              Sold: {'—'} cr.
+              Sold: {store.creditsData.balance} cr.
             </LinkButton>
             <Button tone="dark" icon={<MessageSquarePlus size={18} aria-hidden />} onClick={() => setNewOpen(true)}>
               Conversație nouă
@@ -178,7 +178,7 @@ export default function Messages() {
           />
           <div className="rounded-control bg-surface-secondary p-3 text-caption">
             <strong>Cost inițiere:</strong> {costCredits > 0 ? `${costCredits} credite` : '0 credite (conversație deja activă)'} ·{' '}
-            <strong>Sold disponibil:</strong> {'—'} credite
+            <strong>Sold disponibil:</strong> {store.creditsData.balance} credite
           </div>
         </div>
       </Modal>

@@ -1,18 +1,1 @@
-{
-  "name": "hackstage",
-  "private": true,
-  "workspaces": [
-    "frontend",
-    "backend"
-  ],
-  "scripts": {
-    "dev": "concurrently -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
-    "build": "npm run build --workspaces",
-    "test": "npm test -w backend",
-    "db:migrate": "npm run db:migrate -w backend",
-    "local": "powershell.exe -NoProfile -File ./start-local.ps1"
-  },
-  "devDependencies": {
-    "concurrently": "^9.2.1"
-  }
-}
+{"name":"hackstage","private":true,"workspaces":["frontend","backend"],"scripts":{"dev":"concurrently -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"","build":"npm run build --workspaces","test":"npm test -w backend","db:migrate":"npm run db:migrate -w backend"},"devDependencies":{"concurrently":"^9.2.1"}}

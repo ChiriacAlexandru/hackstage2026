@@ -15,7 +15,7 @@ export default function SocialAccounts() {
 
   const connect = async (a: SocialAccount) => {
     setBusy(a.id); await creatorApi.connectSocial(a.platform);
-    r.setData((list) => list.map((x) => (x.id === a.id ? { ...x, connected: true, status: 'ok', lastSync: '2026-12-08', handle: x.handle || '' } : x)));
+    r.setData((list) => list.map((x) => (x.id === a.id ? { ...x, connected: true, status: 'ok', lastSync: '2026-12-08', handle: x.handle || '@ana.demo' } : x)));
     setBusy(undefined); setMsg(`${platformLabel[a.platform]} a fost conectat. Analiza AI se actualizează în câteva minute.`);
   };
   const disconnect = async () => {

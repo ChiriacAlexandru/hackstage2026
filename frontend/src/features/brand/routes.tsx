@@ -3,8 +3,12 @@ import { Navigate, type RouteObject } from 'react-router-dom';
 import { DashboardLayout } from '@/shared/layout/DashboardLayout';
 import { brandNav } from '@/shared/layout/nav';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
+import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
+import Discover from './pages/Discover';
 import Matching from './pages/Matching';
+import Favorites from './pages/Favorites';
+import Products from './pages/Products';
 import Campaigns from './pages/Campaigns';
 import CampaignNew from './pages/CampaignNew';
 import CampaignDetail from './pages/CampaignDetail';
@@ -15,10 +19,11 @@ import Licenses from './pages/Licenses';
 import Messages from './pages/Messages';
 import Credits from './pages/Credits';
 import Billing from './pages/Billing';
+import Settings from './pages/Settings';
 
 /** Rutele modulului Brand (Persoana 2). */
 export const brandRoutes: RouteObject[] = [{ element: <RequireAuth role="brand" />, children: [
-  { path: '/brand/onboarding', element: <Navigate replace to="/brand/settings" /> },
+  { path: '/brand/onboarding', element: <Onboarding /> },
   {
     path: '/brand',
     element: <DashboardLayout role="brand" nav={brandNav} areaLabel="Navigare brand" />,
@@ -26,10 +31,10 @@ export const brandRoutes: RouteObject[] = [{ element: <RequireAuth role="brand" 
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: 'dashboard', element: <Dashboard /> },
       { path: 'notifications', element: <NotificationsPage audience="brand" /> },
-      { path: 'discover', element: <Dashboard /> },
+      { path: 'discover', element: <Discover /> },
       { path: 'matching', element: <Matching /> },
-      { path: 'favorites', element: <Dashboard /> },
-      { path: 'products', element: <Dashboard /> },
+      { path: 'favorites', element: <Favorites /> },
+      { path: 'products', element: <Products /> },
       { path: 'campaigns', element: <Campaigns /> },
       { path: 'campaigns/new', element: <CampaignNew /> },
       { path: 'campaigns/:id', element: <CampaignDetail /> },
@@ -40,7 +45,7 @@ export const brandRoutes: RouteObject[] = [{ element: <RequireAuth role="brand" 
       { path: 'messages', element: <Messages /> },
       { path: 'credits', element: <Credits /> },
       { path: 'billing', element: <Billing /> },
-      { path: 'settings', element: <Dashboard /> },
+      { path: 'settings', element: <Settings /> },
     ],
   },
 ]}];

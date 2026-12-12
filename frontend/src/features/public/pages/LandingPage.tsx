@@ -9,10 +9,11 @@ import {
   Users,
   Wand2,
 } from 'lucide-react';
+import { demoStore, useDemoStore } from '@/core/demoStore';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { useAsync } from '../shared/hooks/useAsync';
 import { getFeaturedCreators } from '../api';
-import { ButtonLink, ErrorState, EmptyState } from '../shared/components/ui';
+import { ButtonLink, DemoBadge, ErrorState, EmptyState } from '../shared/components/ui';
 import { CreatorCard, CreatorCardSkeleton, CreatorGrid } from '../shared/components/creator';
 import { SemanticSearchBar } from '../features/marketplace';
 import { LandingWorld3D } from '../components/landing/LandingWorld3D';
@@ -20,6 +21,8 @@ import { HeroCard3D } from '../components/landing/HeroCard3D';
 import { TiltCard } from '../components/landing/TiltCard';
 import { Reveal } from '../components/landing/Reveal';
 import { AnimatedCounter } from '../components/landing/AnimatedCounter';
+import { InteractiveWorkflowSection } from '../components/landing/InteractiveWorkflowSection';
+import { AiFeatureCards } from '../components/landing/AiFeatureCards';
 import { ConsentFeatureCards } from '../components/landing/ConsentFeatureCards';
 
 const MARQUEE_ITEMS = [
@@ -36,9 +39,10 @@ const MARQUEE_ITEMS = [
 export default function LandingPage() {
   useDocumentTitle();
   const navigate = useNavigate();
+  useDemoStore();
   const featured = useAsync(getFeaturedCreators, []);
 
-  const allCreators = featured.status === 'success' ? featured.data : [];
+  const allCreators = demoStore.getPublicCreators();
   const categoriesCount = new Set(allCreators.flatMap((c) => c.categories)).size;
   const aiReadyCount = allCreators.filter((c) => c.acceptsAiLicensing).length;
   const avgEng = allCreators.length
@@ -46,7 +50,7 @@ export default function LandingPage() {
         const avg = c.platforms.reduce((s, p) => s + p.engagementRate, 0) / Math.max(1, c.platforms.length);
         return sum + avg;
       }, 0) / allCreators.length
-    : 0;
+    : 5.2;
 
   const kpis = [
     {
@@ -54,7 +58,7 @@ export default function LandingPage() {
       icon: Users,
       value: <AnimatedCounter value={allCreators.length} suffix="+" />,
       hint: 'Profiluri publice verificate',
-      barPct: 0,
+      barPct: 86,
       accent: false,
     },
     {
@@ -62,15 +66,15 @@ export default function LandingPage() {
       icon: Layers,
       value: <AnimatedCounter value={categoriesCount} />,
       hint: 'Beauty, Tech, Sport, Lifestyle',
-      barPct: 0,
+      barPct: 74,
       accent: true,
     },
     {
       label: 'Engagement mediu',
       icon: TrendingUp,
       value: <AnimatedCounter value={avgEng} decimals={1} suffix="%" />,
-      hint: 'Pe baza datelor disponibile',
-      barPct: 0,
+      hint: 'Peste media organică din piață',
+      barPct: 82,
       accent: false,
     },
     {
@@ -78,7 +82,7 @@ export default function LandingPage() {
       icon: Wand2,
       value: <AnimatedCounter value={aiReadyCount} suffix=" profiluri" />,
       hint: 'Consimțământ imagine & voce',
-      barPct: 0,
+      barPct: 68,
       accent: true,
     },
   ];
@@ -119,14 +123,14 @@ export default function LandingPage() {
                 <ButtonLink to="/register/creator" variant="outlineDark" size="lg">
                   Sunt creator
                 </ButtonLink>
-                <ButtonLink to="/explore" variant="ghostDark" size="lg">
-                  Descoperă creatorii <ArrowRight className="h-4 w-4" aria-hidden />
+                <ButtonLink to="/demo" variant="ghostDark" size="lg">
+                  Încearcă Hub Demo <ArrowRight className="h-4 w-4" aria-hidden />
                 </ButtonLink>
               </div>
             </div>
 
             <div className="min-w-0">
-              <HeroCard3D creators={allCreators.slice(0,3)} />
+              <HeroCard3D />
             </div>
           </div>
         </section>
@@ -191,6 +195,7 @@ export default function LandingPage() {
                     <h2 id="featured-title" className="text-h1">
                       Creatori verificați
                     </h2>
+                    <DemoBadge />
                   </div>
                   <p className="mt-2 text-ondark-muted">Profiluri cu statistici analizate și tarife transparente.</p>
                 </div>
@@ -220,7 +225,7 @@ export default function LandingPage() {
             )}
             {featured.status === 'success' && featured.data.length > 0 && (
               <CreatorGrid label="Creatori verificați">
-                {featured.data.slice(0,4).map((c, idx) => (
+                {featured.data.map((c, idx) => (
                   <li key={c.id}>
                     <Reveal delayMs={idx * 70} className="h-full">
                       <TiltCard maxTilt={6} className="card-3d-light h-full">
@@ -235,6 +240,7 @@ export default function LandingPage() {
         </section>
 
         {/* 5. Workflow interactiv 3D în 3 pași */}
+        <InteractiveWorkflowSection />
 
         {/* 6. Capabilități AI — 4 plăci albe 3D plutitoare peste elicea neurală */}
         <section className="border-y border-line-dark/70 bg-canvas/55 py-16 backdrop-blur-[2px] lg:py-24" aria-labelledby="ai-title">
@@ -245,6 +251,7 @@ export default function LandingPage() {
                 Mai mult decât urmăritori: <span className="text-primary">înțelegem conținutul și publicul</span>
               </h2>
             </Reveal>
+            <AiFeatureCards />
             <p className="mt-6 text-caption text-ondark-muted">
               Scorurile sunt estimări care te ajută să decizi; nu garantează rezultatele unei campanii.
             </p>
@@ -336,14 +343,14 @@ export default function LandingPage() {
                       Începe cu <span className="text-primary">prima căutare</span>
                     </h2>
                     <p className="z-layer-1 mx-auto mt-3 max-w-xl text-[17px] text-ondark-muted">
-                      Creează cont gratuit. Plătești doar credite pentru mesaje și comision la colaborări încheiate.
+                      Creează cont gratuit sau testează acum toate panourile sincronizate în Hub Demo. Plătești doar credite pentru mesaje și comision la colaborări încheiate.
                     </p>
                     <div className="z-layer-3 mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                       <ButtonLink to="/register" variant="light" size="lg">
                         Creează cont
                       </ButtonLink>
-                      <ButtonLink to="/explore" variant="accent" size="lg">
-                        Explorează
+                      <ButtonLink to="/demo" variant="accent" size="lg">
+                        Deschide Hub Demo
                       </ButtonLink>
                       <ButtonLink to="/pricing" variant="outlineDark" size="lg">
                         Vezi prețurile

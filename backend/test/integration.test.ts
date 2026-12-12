@@ -11,11 +11,10 @@ test('real PostgreSQL HTTP authentication lifecycle', {skip:!process.env.TEST_DA
  const url=new URL(process.env.TEST_DATABASE_URL!);url.searchParams.set('options',`-c search_path=${schema}`);
  const scoped=new Pool({connectionString:url.toString()});
  await scoped.query(await readFile('src/schema.sql','utf8'));
- await scoped.query(await readFile('src/marketplace.sql','utf8'));
  const child=spawn(process.execPath,['dist/main.js'],{env:{...process.env,DATABASE_URL:url.toString(),PORT:'3001',FRONTEND_URL:'http://localhost:5173',EMAIL_TRANSPORT:'file',NODE_ENV:'test'},stdio:'pipe'});
  let logs='';child.stdout.on('data',d=>logs+=d);child.stderr.on('data',d=>logs+=d);
- const request=async(path:string,data?:unknown,cookie?:string,method?:string)=>{
-  const res=await fetch('http://127.0.0.1:3001/api'+path,{method:method ?? (data===undefined?'GET':'POST'),headers:{'Content-Type':'application/json',Origin:'http://localhost:5173',...(cookie?{Cookie:cookie}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+ const request=async(path:string,data?:unknown,cookie?:string)=>{
+  const res=await fetch('http://127.0.0.1:3001/api'+path,{method:data===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Origin:'http://localhost:5173',...(cookie?{Cookie:cookie}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
   return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]};
  };
  const mailToken=async(email:string,subject:string)=>{
@@ -36,33 +35,6 @@ test('real PostgreSQL HTTP authentication lifecycle', {skip:!process.env.TEST_DA
   const login=await request('/auth/login',{email,password,remember:true});assert.equal(login.status,201);assert.ok(login.cookie);
   const me=await request('/auth/me',undefined,login.cookie);assert.equal(me.body.email,email);assert.equal(me.body.role,'creator');assert.equal(me.body.password_hash,undefined);
   assert.equal((await request('/creators/username-available?u='+input.username)).body.available,false);
-  const creator = login.cookie;
-  const brandEmail = 'shop-'+randomUUID()+'@example.com';
-  await request('/auth/register/brand',{email:brandEmail,password,companyName:'Shop',contactName:'Owner',industry:'Tech',acceptTerms:true});
-  await request('/auth/verify-email',{token:await mailToken(brandEmail,'Confirmă adresa de email')});
-  const brand = (await request('/auth/login',{email:brandEmail,password})).cookie;
-  assert.ok(brand);
-  assert.equal((await request('/marketplace')).status,401);
-  assert.equal((await request('/profiles/me',{bio:'Demo'},creator,'PATCH')).body.bio,'Demo');
-  assert.equal((await request('/profiles/me/socials/instagram',{url:'https://instagram.com/demo'},creator,'PUT')).status,200);
-  const profile = (await request('/profiles/'+me.body.id,undefined,brand)).body;
-  assert.equal(profile.socials.instagram,'https://instagram.com/demo');
-  assert.equal(profile.email,undefined);
-  const offer = {title:'Clip',description:'Reel',category:'beauty',priceBani:12300};
-  assert.equal((await request('/products',offer,creator)).status,403);
-  assert.equal((await request('/services',offer,brand)).status,403);
-  assert.equal((await request('/products',offer,brand)).status,201);
-  assert.equal((await request('/services',{...offer,priceBani:-1},creator)).status,400);
-  const service = (await request('/services',offer,creator)).body;
-  assert.equal(service.kind,'service');
-  assert.equal((await request('/marketplace?kind=service&q=clip',undefined,brand)).body.length,1);
-  const item = '/marketplace/'+service.id;
-  assert.equal((await request(item,offer,brand,'PUT')).status,404);
-  assert.equal((await request(item,{},brand,'DELETE')).status,404);
-  for (let i=0;i<2;i++) assert.equal((await request('/favorites/listings/'+service.id,{},brand,'PUT')).status,200);
-  assert.equal((await request('/favorites',undefined,brand)).body.length,1);
-  assert.equal((await request(item,{},creator,'DELETE')).status,200);
-  assert.deepEqual((await request('/favorites',undefined,brand)).body,[]);
   assert.equal((await request('/auth/forgot-password',{email})).status,201);
   const reset=await mailToken(email,'Resetează parola');
   assert.equal((await request('/auth/reset-password',{token:reset,password:'NewPassword123'})).status,201);

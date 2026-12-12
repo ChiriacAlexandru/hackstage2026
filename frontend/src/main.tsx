@@ -50,5 +50,3 @@ createRoot(document.getElementById('root')!).render(
     </DemoStateProvider>
   </StrictMode>,
 );
-
-try { localStorage.removeItem('marketplace_demo_store_v1'); } catch { /* Storage disabled */ }

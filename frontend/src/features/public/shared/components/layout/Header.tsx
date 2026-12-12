@@ -4,6 +4,7 @@ import { ArrowLeftRight, LogOut, Menu, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/components/cn';
+import { demoStore, useDemoStore } from '@/core/demoStore';
 import { useSession } from '@/core/session';
 import { ButtonLink } from '../ui';
 
@@ -12,6 +13,7 @@ export const PUBLIC_NAV = [
   { to: '/how-it-works', label: 'Cum funcționează' },
   { to: '/pricing', label: 'Prețuri' },
   { to: '/contact', label: 'Contact' },
+  { to: '/demo', label: 'Hub Demo' },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -25,6 +27,7 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const { session, switchRole, logout } = useSession();
+  useDemoStore();
 
   useEffect(() => setOpen(false), [location.pathname]);
   useEffect(() => {
@@ -34,8 +37,8 @@ export function Header() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const unreadBrand = 0;
-  const unreadCreator = 0;
+  const unreadBrand = demoStore.getBrandBadges().notifications ?? 0;
+  const unreadCreator = demoStore.getCreatorBadges().notifications ?? 0;
 
   const handleSwitch = (target: 'brand' | 'creator') => {
     if (session.role === target) { switchRole(target); navigate(`/${target}/dashboard`); } else { toast.info('Autentifica-te cu un cont pentru acest rol.'); navigate('/login'); }

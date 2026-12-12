@@ -10,6 +10,7 @@ const COLS = [
       ['/explore/search', 'Căutare avansată'],
       ['/how-it-works', 'Cum funcționează'],
       ['/pricing', 'Prețuri și comisioane'],
+      ['/demo', 'Hub Demo'],
     ],
   },
   {
@@ -64,7 +65,7 @@ export function Footer() {
       </div>
       <div className="border-t border-line-dark">
         <p className="container-page py-5 text-caption text-ondark-muted">
-          © {new Date().getFullYear()} {APP_NAME}.
+          © {new Date().getFullYear()} {APP_NAME}. Prototip hackathon — conținutul marcat „demo” este fictiv.
         </p>
       </div>
     </footer>

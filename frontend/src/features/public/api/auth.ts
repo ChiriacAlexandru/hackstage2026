@@ -1,5 +1,10 @@
-import { AUTH_API_BASE_URL } from '@/config/app';
+/**
+ * Autentificare și contact. Fără backend, funcțiile simulează răspunsuri (DEMO) prin demoStore.
+ */
+import { AUTH_API_BASE_URL, USE_MOCK } from '@/config/app';
+import { demoStore } from '@/core/demoStore';
 import { ApiError, http } from './client';
+import { delay } from '../mocks/delay';
 
 export interface LoginInput { email: string; password: string; remember: boolean }
 export interface BrandRegistration {
@@ -21,22 +26,9 @@ export interface ContactInput {
 
 export interface AuthUser { id: string; email: string; role: 'brand' | 'creator'; displayName: string; emailVerified: boolean }
 export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${AUTH_API_BASE_URL}${path}`, {
-      ...init, credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
-    });
-  } catch (error) {
-    if (init?.signal?.aborted) throw error;
-    throw new ApiError('Conexiunea cu serverul s-a întrerupt. Verifică dacă aplicația rulează și încearcă din nou.');
-  }
-  if (res.status === 204) return undefined as T;
-  const body = await res.json().catch(() => {
-    throw new ApiError('Serverul nu a răspuns corect. Verifică dacă backend-ul rulează.', res.status);
-  });
-  if (res.status === 404 && body.message?.startsWith?.('Cannot ')) throw new ApiError('Funcția nu este disponibilă încă.', 404);
-  if (!res.ok) throw new ApiError(Array.isArray(body.message) ? body.message.join(' ') : body.message || 'Cererea a eșuat.', res.status, body.fieldErrors);
+  const res = await fetch(`${AUTH_API_BASE_URL}${path}`, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...init?.headers } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(Array.isArray(body.message) ? body.message.join(' ') : body.message || 'Cererea a e?uat.', res.status, body.fieldErrors);
   return body;
 }
 const post = <T,>(path: string, data: unknown) => authHttp<T>(path, {method: 'POST', body: JSON.stringify(data)});
@@ -51,5 +43,7 @@ export const getMe = () => authHttp<AuthUser>('/auth/me');
 export const logoutSession = () => post<void>('/auth/logout', {});
 
 export async function submitContactInquiry(input: ContactInput): Promise<void> {
-  return http('/support/contact', { method: 'POST', body: JSON.stringify(input) });
+  if (!USE_MOCK) return http('/support/contact', { method: 'POST', body: JSON.stringify(input) });
+  await delay(400);
+  demoStore.submitContactInquiry(input);
 }

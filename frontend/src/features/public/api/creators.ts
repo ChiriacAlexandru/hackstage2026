@@ -1,26 +1,16 @@
 import { authHttp } from './auth';
+/**
+ * Stratul API pentru creatori (modul Public).
+ * - cu VITE_USE_MOCK=false / VITE_API_URL: apeluri reale
+ * - cu mock: citește din demoStore.getPublicCreators() (sincronizat cu profilul creatorului & brandului)
+ */
+import { USE_MOCK } from '@/config/app';
+import { demoStore } from '@/core/demoStore';
 import type { CompatibilityScore, Creator, CreatorFilters, CreatorSearchResult, MarketplaceStats, Paginated } from '../shared/types';
 import { totalFollowers, weightedEngagement } from '../shared/lib/format';
-import { ApiError } from './client';
+import { ApiError, http } from './client';
 import { compatibility, detectConcepts, semanticMatch } from '../mocks/semanticSearch';
-type Row = Pick<Creator,'id'|'username'|'displayName'|'bio'|'services'|'joinedAt'> & {
- category: Creator['categories'][number]; location: string; avatarUrl?: string;
- mainPlatform: Creator['platforms'][number]['platform']; socials: Record<string,string>;
-};
-async function directory() {
- const { creators, brands } = await authHttp<{creators: Row[]; brands: number}>('/directory');
- return { brands, creators: creators.map((r): Creator => ({
-  ...r, location:{city:r.location,country:''}, photoUrl:r.avatarUrl, categories:[r.category],
-  languages:[], verified:true, acceptsAiLicensing:false, blockedCategories:[], tags:[],
-  platforms:Array.from(new Set([r.mainPlatform,...Object.keys(r.socials)])).map(platform=>({
-   platform:platform as Row['mainPlatform'],handle:r.socials[platform] || r.username,followers:0,engagementRate:0
-  })),
-  priceFrom:r.services.length ? Math.min(...r.services.map(s=>s.priceFrom)) : 0,
-  portfolio:[], completedCollaborations:0,responseTimeHours:0,
-  ai:{contentThemes:[],tone:[],brandSafety:0,postsAnalyzed:0},
-  audience:{topCountries:[],topCities:[],ageGroups:[],gender:{female:0,male:0,other:0},authenticity:0}
- })) };
-}
+import { delay, maybeFail } from '../mocks/delay';
 
 export const PAGE_SIZE = 9;
 
@@ -29,26 +19,35 @@ export const DEFAULT_FILTERS: CreatorFilters = {
 };
 
 export async function getFeaturedCreators(): Promise<Creator[]> {
-  return (await directory()).creators.filter((c) => c.verified);
+  if (!USE_MOCK) return http('/creators/featured');
+  await delay(); maybeFail();
+  return demoStore.getPublicCreators().filter((c) => c.verified).slice(0, 4);
 }
 
 export async function getCreatorByUsername(username: string): Promise<Creator> {
-  const c = (await directory()).creators.find((x) => x.username.toLowerCase() === username.toLowerCase());
+  if (!USE_MOCK) return http(`/creators/${encodeURIComponent(username)}`);
+  await delay(); maybeFail();
+  const c = demoStore.getPublicCreators().find((x) => x.username.toLowerCase() === username.toLowerCase());
   if (!c) throw new ApiError('Profil inexistent', 404);
   return c;
 }
 
 export async function getSimilarCreators(creator: Creator): Promise<Creator[]> {
-  return (await directory()).creators
+  if (!USE_MOCK) return http(`/creators/${encodeURIComponent(creator.username)}/similar`);
+  await delay(200);
+  return demoStore
+    .getPublicCreators()
     .filter((c) => c.id !== creator.id && c.categories.some((k) => creator.categories.includes(k)))
     .slice(0, 3);
 }
 
 export async function getMarketplaceStats(): Promise<MarketplaceStats> {
-  const {creators, brands} = await directory();
+  if (!USE_MOCK) return http('/marketplace/stats');
+  await delay(200);
+  const creators = demoStore.getPublicCreators();
   return {
     creators: creators.length,
-    brands,
+    brands: 1,
     categories: new Set(creators.flatMap((c) => c.categories)).size,
     avgEngagement: creators.reduce((s, c) => s + weightedEngagement(c.platforms), 0) / Math.max(1, creators.length),
   };
@@ -59,8 +58,10 @@ export interface SearchResponse extends Paginated<CreatorSearchResult> {
 }
 
 export async function searchCreators(filters: CreatorFilters): Promise<SearchResponse> {
+  if (!USE_MOCK) return http('/creators/search', { method: 'POST', body: JSON.stringify(filters) });
+  await delay(); maybeFail();
 
-  const creators = (await directory()).creators;
+  const creators = demoStore.getPublicCreators();
   const hasQuery = filters.q.trim().length > 0;
   let results: (CreatorSearchResult & { relevance: number })[] = creators.map((creator) => {
     const match = semanticMatch(creator, filters.q);
@@ -111,6 +112,8 @@ export async function searchCreators(filters: CreatorFilters): Promise<SearchRes
 }
 
 export async function getCompatibility(creator: Creator, q: string): Promise<CompatibilityScore | undefined> {
+  if (!USE_MOCK) return http(`/creators/${encodeURIComponent(creator.username)}/compatibility?q=${encodeURIComponent(q)}`);
+  await delay(200);
   return compatibility(creator, semanticMatch(creator, q), { ...DEFAULT_FILTERS, q });
 }
 

@@ -5,7 +5,9 @@ export const APP_NAME: string = import.meta.env.VITE_APP_NAME || 'Marketplace';
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '/api';
 
-export const USE_MOCK = false;
+/** Datele mock sunt separate de API și se activează explicit (DESIGN §9). */
+export const USE_MOCK: boolean =
+  (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false' && !import.meta.env.VITE_API_URL;
 
 export const ROUTER_MODE: 'hash' | 'browser' =
   import.meta.env.VITE_ROUTER === 'hash' ? 'hash' : 'browser';
@@ -45,4 +47,5 @@ export const fmtDateTime = (iso: string) =>
     month: 'short',
   }).format(new Date(iso));
 
-export const AUTH_API_BASE_URL = API_BASE_URL;
+/** Auth always uses the real backend; other domains keep their own mock switch. */
+export const AUTH_API_BASE_URL = import.meta.env.VITE_AUTH_API_URL || "/api";

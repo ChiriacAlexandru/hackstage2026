@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { useDemoStore } from '@/core/demoStore'
 import { useSession } from '@/core/session'
 import { brandApi } from '@/features/brand/api/client'
 import {
@@ -12,7 +13,7 @@ import { ApiError, getCompatibility, getCreatorByUsername, getSimilarCreators } 
 import type { Creator } from '../shared/types'
 import { CATEGORY_LABELS, COLLABORATION_LABELS, PLATFORM_LABELS, PRODUCT_CATEGORY_LABELS } from '../shared/lib/labels'
 import { formatCompact, formatNumber, formatPercent, formatPrice, totalFollowers, weightedEngagement } from '../shared/lib/format'
-import { Badge, ButtonLink, Button, Card, EmptyState, ErrorState, Modal, Textarea } from '../shared/components/ui'
+import { Badge, ButtonLink, Button, Card, DemoBadge, EmptyState, ErrorState, Modal, Textarea } from '../shared/components/ui'
 import {
   CompatibilityBreakdown, CreatorCard, CreatorGrid, CreatorPhoto, DistributionBars, PlatformIcon, StatItem,
 } from '../shared/components/creator'
@@ -51,11 +52,16 @@ function Section({ id, title, children, aside }: { id: string; title: string; ch
 
 function ContactModal({ creator, open, onClose }: { creator: Creator; open: boolean; onClose: () => void }) {
   const navigate = useNavigate()
-  const { session } = useSession()
+  const store = useDemoStore()
+  const { session, loginAsBrand } = useSession()
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
 
-  const existingConv = false
+  const existingConv = store.conversations.find(
+    (conv) =>
+      conv.brandName === store.company.name &&
+      conv.creatorHandle.toLowerCase() === `@${creator.username}`.toLowerCase(),
+  )
 
   const handleSend = async () => {
     setSending(true)
@@ -63,7 +69,7 @@ function ContactModal({ creator, open, onClose }: { creator: Creator; open: bool
       await brandApi.startOrOpenConversation({
         creatorHandle: `@${creator.username}`,
         topic: `Propunere colaborare — ${creator.displayName}`,
-        initialMessage: message.trim() || `Bună, ${creator.displayName}! Am văzut profilul tău și ne-ar plăcea să discutăm o colaborare cu ${session.displayName}.`,
+        initialMessage: message.trim() || `Bună, ${creator.displayName}! Am văzut profilul tău și ne-ar plăcea să discutăm o colaborare cu ${store.company.name}.`,
       })
       toast.success(existingConv ? 'Mesaj trimis în conversația existentă!' : `Conversație inițiată (${MESSAGE_COST_CREDITS} credite).`)
       onClose()
@@ -98,7 +104,9 @@ function ContactModal({ creator, open, onClose }: { creator: Creator; open: bool
         ) : (
           <>
             <ButtonLink to="/login" variant="outlineLight">Autentificare</ButtonLink>
-            <ButtonLink to="/login" variant="dark">Autentificare</ButtonLink>
+            <Button variant="dark" onClick={() => { loginAsBrand(); toast.success('Conectat ca Brand demo (Lumina Skincare SRL).') }}>
+              Continuă ca Brand demo
+            </Button>
           </>
         )
       }
@@ -110,7 +118,7 @@ function ContactModal({ creator, open, onClose }: { creator: Creator; open: bool
         </p>
         <p className="mt-2 text-caption text-onlight-muted">
           {session.role === 'brand'
-            ? `Sold disponibil (${session.displayName}): ${'—'} credite. `
+            ? `Sold disponibil (${store.company.name}): ${store.creditsData.balance} credite. `
             : 'Costul se percepe o singură dată, la trimiterea primului mesaj. '}
           Răspunsurile creatorului sunt gratuite. Vezi <Link to="/pricing" className="font-semibold text-onlight underline">prețurile creditelor</Link>.
         </p>
@@ -127,7 +135,7 @@ function ContactModal({ creator, open, onClose }: { creator: Creator; open: bool
           </div>
         )
       ) : (
-        <p className="mt-4 text-[15px]">Pentru a trimite mesaje ai nevoie de un cont de brand.</p>
+        <p className="mt-4 text-[15px]">Pentru a trimite mesaje ai nevoie de un cont de brand. Poți testa imediat cu butonul „Continuă ca Brand demo”.</p>
       )}
     </Modal>
   )
@@ -136,8 +144,11 @@ function ContactModal({ creator, open, onClose }: { creator: Creator; open: bool
 function ProfileContent({ creator: c, q }: { creator: Creator; q: string }) {
   useDocumentTitle(`${c.displayName} (@${c.username})`)
   const { session } = useSession()
+  const store = useDemoStore()
   const [contactOpen, setContactOpen] = useState(false)
-  const activeLicense = undefined as {creatorId:string}|undefined
+  const activeLicense = store.brandLicenses.find(
+    (l) => l.creatorHandle.toLowerCase() === `@${c.username}`.toLowerCase() && (l.status === 'active' || l.status === 'expiring_soon'),
+  )
   const score = useAsync(() => (q ? getCompatibility(c, q) : Promise.resolve(undefined)), [c.id, q])
   const similar = useAsync(() => getSimilarCreators(c), [c.id])
   const followers = totalFollowers(c.platforms)
@@ -159,6 +170,7 @@ function ProfileContent({ creator: c, q }: { creator: Creator; q: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {c.categories.map((k) => <Badge key={k} tone="dark">{CATEGORY_LABELS[k]}</Badge>)}
             {c.acceptsAiLicensing && <Badge tone="accent" icon={<Wand2 className="h-3.5 w-3.5" aria-hidden />}>Acceptă reclame AI</Badge>}
+            <DemoBadge label="Profil demo" />
           </div>
           <h1 className="mt-4 flex flex-wrap items-center gap-2 text-[32px] font-bold leading-tight lg:text-[44px]">
             {c.displayName}
