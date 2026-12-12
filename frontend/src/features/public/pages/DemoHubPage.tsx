@@ -36,7 +36,7 @@ const FLOWS = [
     icon: MessageSquare,
     description: 'Pornești de pe profilul public al unui creator, inițiezi conversația cu credite și răspunzi din panoul Creatorului.',
     steps: [
-      { label: 'Profil public @ana.demo', to: '/@ana.demo', role: 'guest' as const },
+      { label: 'Profil public @ana.demo', to: '/demo/profile/@ana.demo', role: 'guest' as const },
       { label: 'Mesagerie Brand (5 cr.)', to: '/brand/messages?creator=ana.demo', role: 'brand' as const },
       { label: 'Răspunde ca Creator', to: '/creator/messages?brand=Lumina%20Skincare%20SRL', role: 'creator' as const },
     ],
@@ -60,7 +60,7 @@ const ROUTE_MAP: Array<{ group: string; role?: 'brand' | 'creator'; items: Array
       ['/', 'Landing Page'],
       ['/explore', 'Marketplace Creatori'],
       ['/explore/search', 'Căutare Semantică & Filtre'],
-      ['/@ana.demo', 'Profil Public @ana.demo'],
+      ['/demo/profile/@ana.demo', 'Profil Public @ana.demo'],
       ['/how-it-works', 'Cum funcționează'],
       ['/pricing', 'Prețuri & Comisioane'],
       ['/faq', 'Întrebări frecvente'],

@@ -22,7 +22,7 @@ export default function Dashboard() {
         actions={
           <>
             <LinkButton to="/creator/profile" tone="dark" variant="secondary">Editează profilul</LinkButton>
-            <LinkButton to={store.creatorProfile.publicUrl || '/@ana.demo'} tone="dark">Pagina publică</LinkButton>
+            <LinkButton to={'/demo/profile' + (store.creatorProfile.publicUrl || '/@ana.demo')} tone="dark">Pagina publică</LinkButton>
           </>
         }
       />

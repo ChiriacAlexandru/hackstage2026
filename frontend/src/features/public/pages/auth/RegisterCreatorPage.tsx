@@ -67,8 +67,8 @@ export default function RegisterCreatorPage() {
       <SuccessState
         className="w-full max-w-md"
         title="Cont de creator creat"
-        description={`Profilul tău va fi disponibil la /@${form.username} după ce finalizezi onboarding-ul și conectezi conturile sociale. (Demo: nu s-a creat un cont real.)`}
-        action={<ButtonLink to="/creator/onboarding">Începe onboarding-ul</ButtonLink>}
+        description={`Confirmă adresa ${form.email} folosind linkul de verificare, apoi autentifică-te.`}
+        action={<ButtonLink to="/login">Autentificare</ButtonLink>}
       />
     )
   }

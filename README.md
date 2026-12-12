@@ -88,3 +88,25 @@ Pe acest calculator exist? o instan?? PostgreSQL izolat? ?n `.local-postgres/`, 
 ```
 
 Pentru oprire: `pg_ctl.exe -D .local-postgres stop`. Datele locale ?i fi?ierele cu secrete sunt ignorate de Git. Colegii folosesc propriul `.env` ?i Docker sau propriul PostgreSQL.
+
+## Conectare YouTube
+
+Activează YouTube Data API v3 într-un proiect Google Cloud și creează un client OAuth de tip Web application. Configurează ecranul de consimțământ și adaugă contul Google la utilizatorii de test dacă aplicația este în modul Testing.
+
+Înregistrează `http://localhost:5173/api/creator/youtube/callback` ca redirect URI pentru dezvoltare. În producție folosește adresa HTTPS prin aceeași origine ca frontendul, astfel încât callback-ul să primească sesiunea aplicației. Configurează `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` și `YOUTUBE_REDIRECT_URI` în `backend/.env`, aplică migrările și repornește backendul.
+
+Din Conturi sociale, selectează „Autorizează YouTube și importă statistici”. Aplicația cere acces doar pentru citire și salvează canalul și statisticile importate în PostgreSQL. Pentru actualizare, repetă autorizarea. Aplicația nu păstrează tokenurile Google.
+
+## Conectare Instagram, TikTok și Facebook
+
+Configurează câmpurile CLIENT_ID, CLIENT_SECRET și REDIRECT_URI cu prefixul platformei din backend/.env.example. Pentru TikTok, CLIENT_ID este cheia aplicației (Client key).
+
+În portalul furnizorului, înregistrează URL-ul HTTPS al aplicației urmat de /api/creator/social-oauth/PLATFORMA/callback. Înlocuiește PLATFORMA cu instagram, tiktok sau facebook. Callback-ul trebuie să folosească aceeași origine ca frontendul pentru a primi sesiunea.
+
+| Platformă | Produs și permisiuni |
+| --- | --- |
+| Instagram | Instagram API with Instagram Login, instagram_business_basic, cont profesional |
+| TikTok | Login Kit Web, user.info.basic, user.info.profile, user.info.stats |
+| Facebook | Facebook Login, pages_show_list, pages_read_engagement. Selectează o singură Pagină administrată la autorizare. |
+
+Acordă acces conturilor de test în portalurile furnizorilor. Pentru lansare, obține aprobările necesare pentru permisiunile cerute. Aplică migrările și repornește backendul. Din Conturi sociale, autorizează platforma și verifică profilul și statisticile importate. Pentru actualizare, repetă autorizarea. Tokenurile furnizorilor nu sunt păstrate.

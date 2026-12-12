@@ -34,8 +34,28 @@ export class AuthService {
  }
  async authenticate(raw?:string) {
   if(!raw) throw new UnauthorizedException();
-  const {rows}=await this.db.query('SELECT u.* FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()',[digest(raw)]);
-  if(!rows[0]) throw new UnauthorizedException(); return this.user(rows[0]);
+  const {rows}=await this.db.query(`
+   SELECT u.id, u.email, u.role, u.display_name, u.email_verified_at, u.avatar_webp, u.profile_details, u.bio, u.location, c.published,
+          CASE WHEN u.role='creator' THEN json_build_object(
+            'role', u.role, 'username', c.username, 'mainPlatform', c.main_platform, 'category', c.category)
+          ELSE json_build_object(
+            'role', u.role, 'companyName', b.company_name, 'contactName', b.contact_name,
+            'industry', b.industry, 'website', b.website)
+          END AS profile
+   FROM auth_sessions s
+   JOIN users u ON u.id=s.user_id
+   LEFT JOIN creator_profiles c ON c.user_id=u.id AND u.role='creator'
+   LEFT JOIN brand_profiles b ON b.user_id=u.id AND u.role='brand'
+   WHERE s.token_hash=$1 AND s.expires_at>now()
+  `,[digest(raw)]);
+  if(!rows[0]) throw new UnauthorizedException();
+  const row=rows[0];
+  return {...this.user(row),profile:row.profile,
+    avatar:row.avatar_webp ? 'data:image/webp;base64,'+row.avatar_webp.toString('base64') : undefined,
+    details:row.role==='creator'
+      ? {...row.profile_details, bio:row.bio, location:row.location, published:row.published}
+      : row.profile_details
+  };
  }
  async logout(raw?:string) { if(raw) await this.db.query('DELETE FROM auth_sessions WHERE token_hash=$1',[digest(raw)]); }
  private async sendToken(id:string,email:string,purpose:'verify'|'reset') {

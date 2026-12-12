@@ -1,3 +1,4 @@
+import { authHttp } from '@/features/public/api/auth';
 /**
  * Stratul de acces la date pentru Creator Dashboard.
  * - VITE_USE_MOCK=true  → răspunsuri din demoStore centralizat (sincronizat cu Brand & Public)
@@ -60,9 +61,9 @@ export const creatorApi = {
       return { ok: true };
     }),
 
-  getServices: () => get<T.Service[]>('/creator/services', () => demoStore.getSnapshot().creatorServices),
-  saveService: (s: T.Service) =>
-    send('PUT', `/creator/services/${s.id}`, s, () => demoStore.saveService(s)),
+  getServices: () => authHttp<T.Service[]>('/creator/services'),
+  saveService: (s: T.Service) => authHttp<T.Service>('/creator/services/'+encodeURIComponent(s.id),{method:'PUT',body:JSON.stringify(s)}),
+  deleteService: (id: string) => authHttp('/creator/services/'+encodeURIComponent(id),{method:'DELETE',body:'{}'}),
 
   getRequests: () => get<T.CollabRequest[]>('/creator/requests', () => demoStore.getSnapshot().creatorRequests),
   respondRequest: (id: string, decision: 'accepted' | 'declined', note?: string) =>

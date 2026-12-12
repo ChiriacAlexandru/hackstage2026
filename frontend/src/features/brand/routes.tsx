@@ -4,10 +4,11 @@ import { DashboardLayout } from '@/shared/layout/DashboardLayout';
 import { brandNav } from '@/shared/layout/nav';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import Onboarding from './pages/Onboarding';
-import Dashboard from './pages/Dashboard';
-import Discover from './pages/Discover';
+import DemoDashboard from './pages/Dashboard';
+import Dashboard from '@/shared/layout/AccountDashboard';
+import { USE_MOCK } from '@/config/app';
+import LiveMarketplace from '@/features/public/pages/LiveMarketplace';
 import Matching from './pages/Matching';
-import Favorites from './pages/Favorites';
 import Products from './pages/Products';
 import Campaigns from './pages/Campaigns';
 import CampaignNew from './pages/CampaignNew';
@@ -30,10 +31,11 @@ export const brandRoutes: RouteObject[] = [{ element: <RequireAuth role="brand" 
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: 'dashboard', element: <Dashboard /> },
+      ...(USE_MOCK ? [{ path: 'dashboard/demo', element: <DemoDashboard /> }] : []),
       { path: 'notifications', element: <NotificationsPage audience="brand" /> },
-      { path: 'discover', element: <Discover /> },
+      { path: 'discover', element: <LiveMarketplace /> },
       { path: 'matching', element: <Matching /> },
-      { path: 'favorites', element: <Favorites /> },
+      { path: 'favorites', element: <LiveMarketplace favoritesOnly /> },
       { path: 'products', element: <Products /> },
       { path: 'campaigns', element: <Campaigns /> },
       { path: 'campaigns/new', element: <CampaignNew /> },

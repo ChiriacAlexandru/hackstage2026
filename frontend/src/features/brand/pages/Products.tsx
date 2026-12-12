@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Eye, PackagePlus, Pencil, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { Eye, PackagePlus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { fmtMoney } from '@/config/app';
 import { useResource } from '@/shared/hooks/useResource';
-import { Badge, Button, Card, EmptyState, LinkButton, Modal, PageHeader, ResourceView, TextArea, TextField } from '@/shared/components';
+import { Badge, Button, Card, EmptyState, Modal, PageHeader, ResourceView, TextArea, TextField } from '@/shared/components';
 import { brandApi } from '../api/client';
 import type { BrandProduct } from '../api/types';
 
@@ -21,7 +21,7 @@ const emptyProduct = (): BrandProduct => ({
 });
 
 export default function Products() {
-  const r = useResource<BrandProduct[]>(brandApi.getProducts, []);
+  const r = useResource<BrandProduct[]>(brandApi.getProducts, [], false);
   const [editing, setEditing] = useState<BrandProduct | null>(null);
   const [preview, setPreview] = useState<BrandProduct | null>(null);
   const [benefitsText, setBenefitsText] = useState('');
@@ -37,30 +37,33 @@ export default function Products() {
     setSaving(true);
     const payload: BrandProduct = {
       ...editing,
-      id: editing.id || `prod-${Date.now()}`,
+      id: editing.id || crypto.randomUUID(),
       keyBenefits: benefitsText.split('\n').map((s) => s.trim()).filter(Boolean),
     };
+    try {
     const saved = await brandApi.saveProduct(payload);
     r.setData((list) => {
       const exists = list.some((x) => x.id === saved.id);
       return exists ? list.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...list];
     });
-    setSaving(false);
     setEditing(null);
     toast.success(`Produsul „${saved.name}” a fost salvat.`);
+    } catch (e) {setErr(e instanceof Error ? e.message : "Salvarea a eșuat.");}
+    finally {setSaving(false);}
   };
 
   const remove = async (p: BrandProduct) => {
-    await brandApi.deleteProduct(p.id);
+    try {await brandApi.deleteProduct(p.id);}
+    catch {toast.error("Produsul nu a putut fi șters.");return;}
     r.setData((list) => list.filter((x) => x.id !== p.id));
     toast.info(`Produsul „${p.name}” a fost eliminat.`);
   };
 
   return (
     <>
-      <PageHeader
+      <PageHeader demo={false}
         title="Produsele companiei"
-        description="Produsele configurate aici sunt folosite în AI Matching, campanii și Generatorul de reclame AI."
+        description="Gestionează produsele salvate în contul companiei."
         actions={<Button tone="dark" icon={<PackagePlus size={18} aria-hidden />} onClick={openNew}>Adaugă produs</Button>}
       />
 
@@ -107,23 +110,11 @@ export default function Products() {
         open={!!preview}
         onClose={() => setPreview(null)}
         title={preview?.name ?? 'Fișă produs'}
-        footer={
-          preview && (
-            <>
-              <LinkButton to={`/brand/matching?product=${encodeURIComponent(preview.id)}`} variant="secondary" icon={<Sparkles size={16} aria-hidden />}>
-                Recomandări AI
-              </LinkButton>
-              <LinkButton to={`/brand/ai-studio?product=${encodeURIComponent(preview.id)}`} icon={<Wand2 size={16} aria-hidden />}>
-                Generează reclamă AI
-              </LinkButton>
-            </>
-          )
-        }
       >
         {preview && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <Badge status="neutral" icon={false}>{preview.category} · {preview.sku || 'SKU demo'}</Badge>
+              <Badge status="neutral" icon={false}>{preview.category} · {preview.sku || 'Fără SKU'}</Badge>
               <span className="text-h3 font-bold">{fmtMoney(preview.price)}</span>
             </div>
             <p className="text-body">{preview.description || 'Fără descriere.'}</p>

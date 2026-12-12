@@ -1,3 +1,4 @@
+import { authHttp } from '@/features/public/api/auth';
 /**
  * Stratul de acces la date pentru Brand Dashboard.
  * - VITE_USE_MOCK=true  → răspunsuri din demoStore centralizat (sincronizat cu Creator & Public)
@@ -32,19 +33,9 @@ export const brandApi = {
   toggleFavorite: (id: string) =>
     send('POST', `/brand/favorites/${id}`, {}, () => ({ favorite: demoStore.toggleFavorite(id) })),
 
-  getProducts: () => get<T.BrandProduct[]>('/brand/products', () => demoStore.getSnapshot().products),
-  saveProduct: (p: T.BrandProduct) =>
-    send(
-      demoStore.getSnapshot().products.some((x) => x.id === p.id) ? 'PUT' : 'POST',
-      demoStore.getSnapshot().products.some((x) => x.id === p.id) ? `/brand/products/${p.id}` : '/brand/products',
-      p,
-      () => demoStore.saveProduct(p),
-    ),
-  deleteProduct: (id: string) =>
-    send('DELETE', `/brand/products/${id}`, {}, () => {
-      demoStore.deleteProduct(id);
-      return { ok: true };
-    }),
+  getProducts: () => authHttp<T.BrandProduct[]>('/brand/products'),
+  saveProduct: (p: T.BrandProduct) => authHttp<T.BrandProduct>('/brand/products/'+encodeURIComponent(p.id),{method:'PUT',body:JSON.stringify(p)}),
+  deleteProduct: (id: string) => authHttp('/brand/products/'+encodeURIComponent(id),{method:'DELETE',body:'{}'}),
 
   getCampaigns: () => get<T.BrandCampaign[]>('/brand/campaigns', () => demoStore.getSnapshot().campaigns),
   getCampaign: (id: string) =>

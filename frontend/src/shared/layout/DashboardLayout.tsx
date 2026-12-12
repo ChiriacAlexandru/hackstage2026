@@ -24,20 +24,12 @@ export function DashboardLayout({
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
 
-  const store = useDemoStore();
-  const { session, switchRole, logout } = useSession();
-
-  const badges = role === 'brand' ? demoStore.getBrandBadges() : demoStore.getCreatorBadges();
-  const userName = session.displayName || (role === 'brand' ? store.company.name : store.creatorProfile.displayName);
+  const { session, logout } = useSession();
+  const isDemo = USE_MOCK && !/^\/(creator\/(dashboard|profile|social-accounts|services)|brand\/(dashboard|settings|discover|favorites|products))\/?$/.test(pathname);
+  useDemoStore();
+  const badges = isDemo ? (role === 'brand' ? demoStore.getBrandBadges() : demoStore.getCreatorBadges()) : undefined;
+  const userName = session.displayName || session.email || '';
   const userRoleLabel = role === 'brand' ? 'Brand' : 'Creator';
-  const unreadNotifications = badges.notifications ?? 0;
-
-  // Sincronizăm rolul sesiunii cu portalul curent dacă utilizatorul navighează direct prin URL
-  useEffect(() => {
-    if (session.role !== role) {
-      switchRole(role);
-    }
-  }, [role, session.role, switchRole]);
 
   useEffect(() => {
     setOpen(false);
@@ -55,7 +47,7 @@ export function DashboardLayout({
   const handleLogout = async () => {
     try { await logout(); } catch { toast.error("Deconectarea a esuat."); return; }
     navigate('/');
-    toast.info('Te-ai deconectat din sesiunea demo.');
+    toast.info('Te-ai deconectat.');
   };
 
   const sidebar = (inDrawer = false) => (
@@ -73,7 +65,7 @@ export function DashboardLayout({
             <p className="mb-1 px-3 text-caption font-semibold text-muted-dark">{g.group}</p>
             <ul className="space-y-0.5">
               {g.items.map(({ to, label, icon: Icon, badgeKey }) => {
-                const count = badgeKey ? badges[badgeKey] : undefined;
+                const count = badgeKey && badges?.[badgeKey];
                 return (
                   <li key={to}>
                     <NavLink
@@ -175,21 +167,17 @@ export function DashboardLayout({
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {USE_MOCK && <DemoStateSwitcher />}
-          <Link
+          {isDemo && <DemoStateSwitcher />}
+          {isDemo && <Link
             to={`/${role}/notifications`}
             className="relative inline-flex size-11 items-center justify-center rounded-control text-on-dark transition-ui hover:bg-background-secondary"
-            aria-label={`Notificări (${unreadNotifications} necitite)`}
+            aria-label="Notificări demo"
           >
             <Bell size={20} strokeWidth={1.75} aria-hidden />
-            {unreadNotifications > 0 && (
-              <span className="absolute right-1.5 top-1.5 inline-flex min-w-4 items-center justify-center rounded-pill bg-primary px-1 text-[11px] font-bold leading-4 text-on-light">
-                {unreadNotifications}
-              </span>
-            )}
-          </Link>
+
+          </Link>}
           <div className="flex items-center gap-2 pl-1">
-            <Avatar name={userName} size={36} />
+            <Avatar className="size-9" src={session.avatar} name={userName} size={36} />
             <div className="hidden leading-tight sm:block">
               <p className="max-w-[140px] truncate text-caption font-semibold">{userName}</p>
               <p className="text-caption text-muted-dark">{userRoleLabel}</p>
