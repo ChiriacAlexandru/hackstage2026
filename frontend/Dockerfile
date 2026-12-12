@@ -6,13 +6,18 @@ COPY frontend/package.json ./frontend/
 RUN npm ci --workspace frontend --include-workspace-root=false
 COPY frontend ./frontend
 ARG VITE_APP_NAME=Marketplace
+ARG VITE_API_BASE_URL=https://be.hackstage.contiq.ro/api
 ENV VITE_APP_NAME=${VITE_APP_NAME} \
-    VITE_API_BASE_URL=/api \
-    VITE_AUTH_API_URL=/api \
+    VITE_API_BASE_URL=${VITE_API_BASE_URL} \
     VITE_ROUTER=browser
 RUN npm run build --workspace frontend
 
-FROM nginx:stable-alpine
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+FROM nginx:stable-alpine AS web
 COPY --from=build /app/frontend/dist/ /usr/share/nginx/html/
 EXPOSE 80
+
+FROM web AS compose
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+
+FROM web AS standalone
+COPY docker/nginx-standalone.conf /etc/nginx/conf.d/default.conf

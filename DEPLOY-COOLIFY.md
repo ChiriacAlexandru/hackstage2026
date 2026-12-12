@@ -1,5 +1,34 @@
 # Deploy pe Coolify
 
+## Deploy separat pe hackstage.contiq.ro
+
+1. Creează în DNS două înregistrări **A** către IP-ul serverului Coolify pentru `be.hackstage.contiq.ro` și `hackstage.contiq.ro`. Folosește HTTPS pentru ambele aplicații.
+2. În Coolify, creează și pornește o resursă **PostgreSQL 17** pe aceeași destinație ca backendul. Copiază **Postgres URL (internal)**. [Documentația PostgreSQL în Coolify](https://coolify.io/docs/databases/postgresql)
+3. Creează două aplicații din repository-ul Git, pe ramura `main`, cu build pack **Dockerfile**. Păstrează **Base Directory** la `/` pentru ambele aplicații, deoarece npm workspaces folosește lockfile-ul din rădăcină. [Documentația Coolify pentru Dockerfile](https://coolify.io/docs/applications/builds/dockerfile)
+
+| Setare | Backend | Frontend |
+| --- | --- | --- |
+| Dockerfile Location | `/backend/Dockerfile` | `/frontend/Dockerfile` |
+| Ports Exposes | `3000` | `80` |
+| Domeniu | `https://be.hackstage.contiq.ro` | `https://hackstage.contiq.ro` |
+| Port intern pentru domeniu | `3000` | `80` |
+
+4. Configurează variabilele de runtime ale backendului și apasă **Deploy** la backend.
+
+| Variabilă | Valoare |
+| --- | --- |
+| `DATABASE_URL` | URL-ul intern copiat din resursa PostgreSQL |
+| `FRONTEND_URL` | `https://hackstage.contiq.ro`, fără slash final |
+| `RESEND_API_KEY` | Cheia API din Resend |
+| `EMAIL_FROM` | De exemplu `Hackstage <auth@contiq.ro>`, dacă domeniul expeditorului este verificat în Resend |
+| `EMAIL_TRANSPORT` | `resend` |
+
+5. Verifică dacă logurile backendului afișează `Database migrations complete.`, apoi deschide `https://be.hackstage.contiq.ro/api/marketplace/stats`. Ar trebui să primești JSON.
+6. Apasă **Deploy** la frontend. Dockerfile-ul folosește implicit `https://be.hackstage.contiq.ro/api` pentru toate apelurile, inclusiv autentificarea. Pentru a schimba adresa, setează `VITE_API_BASE_URL` ca variabilă de build și reconstruiește imaginea.
+7. Deschide `https://hackstage.contiq.ro/login` și testează înregistrarea, confirmarea prin e-mail și autentificarea. Pentru OAuth, folosește căile de callback din tabelul de mai jos pe domeniul `https://be.hackstage.contiq.ro`.
+
+## Deploy cu Docker Compose pe un singur domeniu
+
 Stackul de producție din `compose.coolify.yaml` pornește Nginx cu frontendul React, API-ul NestJS și PostgreSQL 17. Coolify publică serviciul `web`. Nginx trimite cererile de sub `/api` către backend pe rețeaua Docker și servește aplicația React când deschizi direct o rută precum `/login`.
 
 ## 1. Pregătește repository-ul și domeniul

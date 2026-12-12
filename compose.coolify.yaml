@@ -3,8 +3,10 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      target: compose
       args:
         VITE_APP_NAME: ${VITE_APP_NAME:-Marketplace}
+        VITE_API_BASE_URL: /api
     expose:
       - "80"
     restart: unless-stopped

@@ -17,4 +17,5 @@
 !frontend/public/**
 !docker/
 !docker/nginx.conf
+!docker/nginx-standalone.conf
 **/.env*

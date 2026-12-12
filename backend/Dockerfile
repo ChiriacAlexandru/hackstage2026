@@ -19,7 +19,8 @@ RUN npm ci --omit=dev --workspace backend --include-workspace-root=false \
     && npm cache clean --force
 COPY --from=build /app/backend/dist ./backend/dist
 WORKDIR /app/backend
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    PORT=3000
 EXPOSE 3000
 USER node
 CMD ["sh", "-c", "node dist/migrate.js && exec node dist/main.js"]
