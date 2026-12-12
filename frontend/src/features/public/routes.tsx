@@ -2,7 +2,7 @@ import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, useParams, type RouteObject } from 'react-router-dom';
 import { AuthLayout, PublicLayout } from './shared/components/layout';
-import LandingPage from './pages/LandingPage';
+const LandingPage = lazy(() => import('../landing/LandingPage'));
 
 import LiveMarketplace from './pages/LiveMarketplace';
 
@@ -40,10 +40,11 @@ const withSuspense = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{e
 
 /** Rutele modulului Public & Auth (Marketplace). */
 export const publicRoutes: RouteObject[] = [
+  // Cinematic landing ("The Creator Universe") has its own navigation + footer, so it sits outside PublicLayout.
+  { path: '/', element: withSuspense(<LandingPage />) },
   {
     element: <PublicLayout />,
     children: [
-      { path: '/', element: <LandingPage /> },
       { path: '/explore', element: withSuspense(<LiveMarketplace />) },
       { path: '/explore/search', element: withSuspense(<LiveMarketplace />) },
       { path: '/pricing', element: withSuspense(<PricingPage />) },
