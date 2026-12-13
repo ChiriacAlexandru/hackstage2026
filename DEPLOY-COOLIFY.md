@@ -54,7 +54,7 @@ Stackul de producție din `compose.coolify.yaml` pornește Nginx cu frontendul R
 | `RESEND_API_KEY` | Cheia API din Resend. |
 | `EMAIL_FROM` | De exemplu `Hackstage <auth@exemplu.ro>`, cu o adresă de pe domeniul verificat în Resend. |
 
-`VITE_APP_NAME` este opțională, are valoarea implicită `Marketplace` și este folosită la build. Activează disponibilitatea la build pentru această variabilă dacă interfața afișează opțiunea. Reconstruiește frontendul când îi schimbi valoarea. [Documentația Coolify pentru variabile](https://coolify.io/docs/applications/configuration/environment-variables)
+`VITE_APP_NAME` este opțională, are valoarea implicită `Hackstage` și este folosită la build. Activează disponibilitatea la build pentru această variabilă dacă interfața afișează opțiunea. Reconstruiește frontendul când îi schimbi valoarea. [Documentația Coolify pentru variabile](https://coolify.io/docs/applications/configuration/environment-variables)
 
 Pentru AI Studio, configurează `OPENAI_API_KEY` pentru scenarii, `OPENAI_API_KEY` și `FAL_KEY` pentru generarea video, respectiv `MISTRAL_API_KEY` și `MISTRAL_CREATOR_VOICES` pentru vocile autorizate. `MISTRAL_CREATOR_VOICES` primește un obiect JSON cu UUID-urile creatorilor drept chei și ID-urile vocilor drept valori.
 

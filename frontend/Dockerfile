@@ -7,7 +7,7 @@ COPY frontend/package.json ./frontend/
 RUN npm ci --workspace frontend --workspace backend --include-workspace-root=false
 COPY frontend ./frontend
 COPY backend/src/ai-studio/schemas/advertisement-script.schema.ts ./backend/src/ai-studio/schemas/
-ARG VITE_APP_NAME=Marketplace
+ARG VITE_APP_NAME=Hackstage
 ARG VITE_API_BASE_URL=https://be.hackstage.contiq.ro/api
 ENV VITE_APP_NAME=${VITE_APP_NAME} \
     VITE_API_BASE_URL=${VITE_API_BASE_URL} \

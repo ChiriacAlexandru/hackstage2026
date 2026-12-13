@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
 import { APP_NAME } from '@/config/app';
 import { cn } from './cn';
 
@@ -25,9 +24,13 @@ export function Logo({
       )}
       aria-label={`${APP_NAME} — pagina principală`}
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-primary text-on-light">
-        <Sparkles className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
-      </span>
+      <img
+        src={`${import.meta.env.BASE_URL}hackstage-logo.png`}
+        alt=""
+        width={36}
+        height={36}
+        className="h-9 w-9 shrink-0"
+      />
       {!compact && <span className="truncate">{APP_NAME}</span>}
     </Link>
   );

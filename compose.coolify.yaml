@@ -5,7 +5,7 @@ services:
       dockerfile: frontend/Dockerfile
       target: compose
       args:
-        VITE_APP_NAME: ${VITE_APP_NAME:-Marketplace}
+        VITE_APP_NAME: ${VITE_APP_NAME:-Hackstage}
         VITE_API_BASE_URL: /api
     expose:
       - "80"
